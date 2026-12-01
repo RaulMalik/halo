@@ -38,13 +38,13 @@ def summarise(episodes: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "episodes": len(graded),
         "lost": lost,
-        "score": _mean(scores),
-        "score_stderr": _stderr(scores),
-        "physics_score": _mean([g["normalised"] for g in graded]),
+        "score": mean(scores),
+        "score_stderr": standard_error(scores),
+        "physics_score": mean([g["normalised"] for g in graded]),
         "submitted": len(submitted) / len(graded),
-        "violated": _mean([float(bool(g["violations"])) for g in submitted]) if submitted else 0.0,
-        "simulations": _mean([g["simulations"] for g in graded]),
-        "masts": _mean([g["masts"] for g in submitted]) if submitted else 0.0,
+        "violated": mean([float(bool(g["violations"])) for g in submitted]) if submitted else 0.0,
+        "simulations": mean([g["simulations"] for g in graded]),
+        "masts": mean([g["masts"] for g in submitted]) if submitted else 0.0,
     }
 
 
@@ -72,13 +72,13 @@ def format_table(rows: dict[str, dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def _mean(values: list[float]) -> float:
+def mean(values: list[float]) -> float:
     return sum(values) / len(values)
 
 
-def _stderr(values: list[float]) -> float:
+def standard_error(values: list[float]) -> float:
     if len(values) < 2:
         return 0.0
-    mean = _mean(values)
-    variance = sum((v - mean) ** 2 for v in values) / (len(values) - 1)
+    centre = mean(values)
+    variance = sum((v - centre) ** 2 for v in values) / (len(values) - 1)
     return math.sqrt(variance / len(values))
