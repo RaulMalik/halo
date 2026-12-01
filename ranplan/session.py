@@ -64,6 +64,10 @@ def new_state() -> dict[str, Any]:
     return {"runs": 0, "submitted": None}
 
 
+class PlanRejected(ValueError):
+    """A tool call that did nothing: an unbuildable plan, a spent budget, or a call after the submission."""
+
+
 class PlanningSession:
     def __init__(self, scenario: Scenario, state: dict[str, Any] | None = None, campus: Campus | None = None) -> None:
         self.scenario = scenario
@@ -76,32 +80,41 @@ class PlanningSession:
         return self.state["submitted"] is not None
 
     def call(self, tool: str, masts: Any) -> str:
-        if tool == SIMULATE_TOOL:
-            return self.simulate(masts)
-        if tool == SUBMIT_TOOL:
-            return self.submit(masts)
-        raise KeyError(tool)
+        """Run a tool by name and answer in text, the way a planner reads it; a rejected call reads `Error: ...`."""
+        handlers = {SIMULATE_TOOL: self.simulate, SUBMIT_TOOL: self.submit}
+        if tool not in handlers:
+            return f"Error: unknown tool {tool!r}. Available tools: {', '.join(sorted(handlers))}"
+        try:
+            return handlers[tool](masts)
+        except PlanRejected as rejection:
+            return f"Error: {rejection}"
 
     def simulate(self, masts: Any) -> str:
-        if self.submitted:
-            return "Error: the plan is already submitted."
+        """Run the simulator on a plan and return its report; raises `PlanRejected` without using a run."""
         if self.state["runs"] >= self.scenario.simulation_budget:
-            return "Error: no simulation runs left. Submit your final plan."
-        plan, errors = parse_plan(self.scenario, _as_list(masts))
-        if errors:
-            return "Error: not run. " + "; ".join(errors) + "."
+            self._reject_after_submission()
+            raise PlanRejected("no simulation runs left. Submit your final plan.")
+        plan = self._buildable(masts, "not run")
         self.state["runs"] += 1
         assessment = self.objective.assess(self.scenario.to_campus(plan))
         return render_report(self.campus, self.scenario, plan, assessment, self.state["runs"])
 
     def submit(self, masts: Any) -> str:
-        if self.submitted:
-            return "Error: the plan is already submitted."
-        plan, errors = parse_plan(self.scenario, _as_list(masts))
-        if errors:
-            return "Error: not submitted. " + "; ".join(errors) + "."
+        """Record the final plan; raises `PlanRejected` and stays open if the plan is unbuildable."""
+        plan = self._buildable(masts, "not submitted")
         self.state["submitted"] = [asdict(mast) for mast in plan]
         return "Plan submitted."
+
+    def _buildable(self, masts: Any, refusal: str) -> list[PlannedMast]:
+        self._reject_after_submission()
+        plan, errors = parse_plan(self.scenario, _as_list(masts))
+        if errors:
+            raise PlanRejected(f"{refusal}. " + "; ".join(errors) + ".")
+        return plan
+
+    def _reject_after_submission(self) -> None:
+        if self.submitted:
+            raise PlanRejected("the plan is already submitted.")
 
     def grade(self) -> Grade:
         runs = int(self.state["runs"])

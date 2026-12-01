@@ -4,7 +4,7 @@ from dataclasses import asdict, replace
 import pytest
 
 from ranplan.scenario import restriction_violations
-from ranplan.session import PlanningSession, normalise
+from ranplan.session import PlanningSession, PlanRejected, normalise
 
 
 def _reference(scenario):
@@ -42,15 +42,17 @@ def test_the_simulation_budget_is_enforced(scenario):
     session = PlanningSession(scenario)
     for _ in range(scenario.simulation_budget):
         assert session.simulate(_reference(scenario)).startswith("Run ")
-    assert "no simulation runs left" in session.simulate(_reference(scenario))
+    with pytest.raises(PlanRejected, match="no simulation runs left"):
+        session.simulate(_reference(scenario))
+    assert session.call("simulate", _reference(scenario)).startswith("Error: no simulation runs left")
     assert session.state["runs"] == scenario.simulation_budget
 
 
 def test_an_unbuildable_plan_uses_no_run_and_is_not_submitted(scenario):
     session = PlanningSession(scenario)
     bad = [{"site": "S1", "azimuth": 0, "downtilt": 0, "power": 99}]
-    assert session.simulate(bad).startswith("Error: not run.")
-    assert session.submit(bad).startswith("Error: not submitted.")
+    assert session.call("simulate", bad).startswith("Error: not run.")
+    assert session.call("submit", bad).startswith("Error: not submitted.")
     assert session.state["runs"] == 0
     assert not session.submitted
 
@@ -58,8 +60,12 @@ def test_an_unbuildable_plan_uses_no_run_and_is_not_submitted(scenario):
 def test_nothing_runs_after_the_submission(scenario):
     session = PlanningSession(scenario)
     session.submit(_reference(scenario))
-    assert session.simulate(_reference(scenario)).startswith("Error")
-    assert session.submit(_reference(scenario)).startswith("Error")
+    for tool in ("simulate", "submit"):
+        assert session.call(tool, _reference(scenario)) == "Error: the plan is already submitted."
+
+
+def test_an_unknown_tool_is_answered_not_raised(scenario):
+    assert PlanningSession(scenario).call("optimise", []).startswith("Error: unknown tool")
 
 
 def test_a_json_string_plan_is_read(scenario):

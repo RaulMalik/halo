@@ -1,0 +1,84 @@
+"""Turns the trajectory files an eval writes into the numbers I report: one row per split.
+
+The headline `score` is the normalised score of the submitted plan (0 = a random plan, 1 = my reference
+optimiser), counted as 0 when nothing was submitted or the plan breaks a client restriction.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+GRADE_KEY = "plan_grade"
+
+
+def read_episodes(path: str | Path) -> list[dict[str, Any]]:
+    """The episode records of one trajectory file, without its meta line."""
+    episodes = []
+    with Path(path).open() as handle:
+        for line in handle:
+            record = json.loads(line)
+            if record.get("type") == "episode":
+                episodes.append(record)
+    return episodes
+
+
+def summarise(episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Means over graded episodes. An episode the driver lost (no grade) is counted apart, never as a zero."""
+    graded = [e["info"][GRADE_KEY] for e in episodes if (e.get("info") or {}).get(GRADE_KEY) is not None]
+    lost = len(episodes) - len(graded)
+    if not graded:
+        return {"episodes": 0, "lost": lost}
+
+    scores = [0.0 if g["violations"] else g["normalised"] for g in graded]
+    submitted = [g for g in graded if g["submitted"]]
+    return {
+        "episodes": len(graded),
+        "lost": lost,
+        "score": _mean(scores),
+        "score_stderr": _stderr(scores),
+        "physics_score": _mean([g["normalised"] for g in graded]),
+        "submitted": len(submitted) / len(graded),
+        "violated": _mean([float(bool(g["violations"])) for g in submitted]) if submitted else 0.0,
+        "simulations": _mean([g["simulations"] for g in graded]),
+        "masts": _mean([g["masts"] for g in submitted]) if submitted else 0.0,
+    }
+
+
+def summarise_by_group(episodes: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for episode in episodes:
+        groups[str(episode.get("group"))].append(episode)
+    return {name: summarise(members) for name, members in sorted(groups.items())}
+
+
+def format_table(rows: dict[str, dict[str, Any]]) -> str:
+    header = (
+        f"{'split':<10}{'n':>6}{'score':>9}{'+/-':>7}{'physics':>9}{'submit':>8}{'violate':>9}{'sims':>6}{'masts':>7}"
+    )
+    lines = [header]
+    for name, row in rows.items():
+        if not row["episodes"]:
+            lines.append(f"{name:<10}{0:>6}  no graded episode ({row['lost']} lost)")
+            continue
+        lines.append(
+            f"{name:<10}{row['episodes']:>6}{row['score']:>9.3f}{row['score_stderr']:>7.3f}"
+            f"{row['physics_score']:>9.3f}{row['submitted']:>8.2f}{row['violated']:>9.2f}"
+            f"{row['simulations']:>6.1f}{row['masts']:>7.1f}"
+        )
+    return "\n".join(lines)
+
+
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+
+def _stderr(values: list[float]) -> float:
+    if len(values) < 2:
+        return 0.0
+    mean = _mean(values)
+    variance = sum((v - mean) ** 2 for v in values) / (len(values) - 1)
+    return math.sqrt(variance / len(values))
