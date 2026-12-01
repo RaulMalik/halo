@@ -1,6 +1,8 @@
 import numpy as np
+import pytest
 
-from ranplan.campus import Mast, data_root
+from ranplan import campus as campus_module
+from ranplan.campus import Mast, data_root, load_campus
 from ranplan.physics import Deployment, NetworkEvaluator, PathDatabase
 
 
@@ -45,3 +47,38 @@ def test_zones_partition_the_measurement_grid(campus):
     for zone in campus.zones:
         assert campus.indoor[zone.points].all() == zone.indoor
         assert campus.indoor[zone.points].any() == zone.indoor
+
+
+def test_ray_paths_are_fetched_when_not_on_disk(monkeypatch, tmp_path):
+    """Off my machine there is no local data folder: the loader falls back to the Hugging Face dataset."""
+    asked = {}
+    local = data_root()
+
+    def fetch(repo_id, repo_type, allow_patterns):
+        asked.update(repo_id=repo_id, repo_type=repo_type, allow_patterns=allow_patterns)
+        return str(local)
+
+    monkeypatch.setattr(campus_module, "data_root", lambda: tmp_path)
+    monkeypatch.setattr(campus_module, "snapshot_download", fetch)
+    load_campus.cache_clear()
+    try:
+        fetched = load_campus()
+    finally:
+        load_campus.cache_clear()
+    assert asked == {
+        "repo_id": campus_module.RAY_PATH_REPO,
+        "repo_type": "dataset",
+        "allow_patterns": "ballerup-free/*",
+    }
+    assert fetched.n_sites == 99
+
+
+def test_a_campus_found_nowhere_is_named_in_the_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(campus_module, "data_root", lambda: tmp_path)
+    monkeypatch.setattr(campus_module, "snapshot_download", lambda *args, **kwargs: str(tmp_path))
+    load_campus.cache_clear()
+    try:
+        with pytest.raises(FileNotFoundError, match="no ray-path dataset for campus 'atlantis'"):
+            load_campus("atlantis")
+    finally:
+        load_campus.cache_clear()

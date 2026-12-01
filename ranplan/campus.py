@@ -1,5 +1,8 @@
 """A traced campus: ray paths indexed per mast, plus the demand zones built on its measurement grid.
 
+The ray paths are read from `data/<campus>/` in the repository (or `$RANPLAN_DATA`), and fetched from my
+Hugging Face dataset when they are not on disk.
+
 `Campus.evaluate` computes the same link budget as `ranplan.physics.NetworkEvaluator` (the
 implementation validated against the ray tracer) but touches only the paths of the masts that
 are switched on, which makes one evaluation cost well under a millisecond per mast.
@@ -15,10 +18,12 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+from huggingface_hub import snapshot_download
 
 from .physics import PanelPattern, PathDatabase, RadioConfig
 
 DATA_ENV = "RANPLAN_DATA"
+RAY_PATH_REPO = "zerocopyeng/ballerup-campus-raypaths"
 DEFAULT_CAMPUS = "ballerup-free"
 
 POWER_RANGE_DBM = (30.0, 46.0)
@@ -167,7 +172,10 @@ def data_root() -> Path:
 def load_campus(name: str = DEFAULT_CAMPUS) -> Campus:
     directory = data_root() / name
     if not (directory / "paths.parquet").exists():
+        directory = Path(snapshot_download(RAY_PATH_REPO, repo_type="dataset", allow_patterns=f"{name}/*")) / name
+    if not (directory / "paths.parquet").exists():
         raise FileNotFoundError(
-            f"no ray-path dataset at {directory}; set {DATA_ENV} to the folder that holds '{name}/'"
+            f"no ray-path dataset for campus {name!r} under {data_root()} or in {RAY_PATH_REPO}; "
+            f"set {DATA_ENV} to the folder that holds '{name}/'"
         )
     return Campus(PathDatabase.from_parquet(directory))
