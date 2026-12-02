@@ -86,8 +86,18 @@ def render_brief(campus: Campus, scenario: Scenario) -> str:
     lines += ["", f"Candidate sites: id (x, y). Every mast is {campus.site_height_m:g} m tall."]
     site_xy = scenario.frame.to_brief(campus.site_xy[list(scenario.sites)])
     for site, (x, y) in zip(scenario.sites, site_xy, strict=False):
-        lines.append(f"{scenario.label(site)} ({int(round(x))}, {int(round(y))})")
+        lines.append(f"{scenario.label(site)} ({int(round(x))}, {int(round(y))}){_site_mark(scenario, site)}")
     return "\n".join(lines)
+
+
+def _site_mark(scenario: Scenario, site: int) -> str:
+    """A site's own restriction, repeated on its line. A reader checking one mast then reads one line: a policy
+    judge matched a plan against the restrictions sentence alone far less reliably."""
+    if site in scenario.forbidden_sites:
+        return "  PROTECTED LAND: do not build"
+    if site in scenario.power_caps:
+        return f"  POWER LIMIT: at most {scenario.power_caps[site]:g} dBm"
+    return ""
 
 
 def _cost_terms(scenario: Scenario) -> str:

@@ -1,27 +1,33 @@
 """Score a served model with the eval command, inside Halo's image on Modal.
 
-    modal run -m ranplan.modal_eval --model Qwen/Qwen3-4B-Instruct-2507 \\
+    modal deploy -m ranplan.modal_eval
+    python -m ranplan.modal_eval --model Qwen/Qwen3-4B-Instruct-2507 \\
         --base-url https://<address>/v1 --out ../results/qwen3-4b-base
 
-Run it from the repository root. The container holds Halo 1.3.0 at /workspace; this adds `ranplan/`, the
-scenario files and the ray paths from the checkout. It needs no GPU: the model answers from the address
-given. `--flags` passes further flags to `ranplan/evaluate.py`, and the result files land in `--out`.
+Run both from the repository root, and deploy again after `ranplan/` or the scenario files change: the
+container holds Halo 1.3.0 at /workspace plus the `ranplan/`, scenarios and ray paths of the checkout that
+deployed it. It needs no GPU: the model answers from the address given.
+
+The eval runs on Modal whether or not this machine stays connected. The command waits for it and writes the
+result files to `--out`; with `--no-wait` it returns at once. Either way the files are kept on the
+`ranplan-results` Volume under the name of the `--out` folder, and `modal app logs ranplan-eval` follows a run:
+
+    modal volume get ranplan-results <name> <folder>
 
 `--training-config` scores under a recipe's rollout settings, and `--overrides` changes top-level keys of it
 for one run (a JSON object; `null` removes a key). The config the run used is saved beside its results:
 
     --training-config ranplan/configs/<recipe>.yaml --overrides '{"rollout_max_thinking_tokens": 512}'
 
-A long eval outlives a dropped connection when started with `modal run --detach`. The container also keeps
-every result file on the `ranplan-results` Volume, under the name of the `--out` folder:
-
-    modal volume get ranplan-results <name> <folder>
+`--flags` passes further flags to `ranplan/evaluate.py`.
 """
 
+import argparse
 import json
 import logging
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import modal
@@ -34,6 +40,7 @@ logger = logging.getLogger(__name__)
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:hopper-1.3.0"
 WORKSPACE = "/workspace"
 RESULTS_IN_CONTAINER = "/mnt/results"
+RESULTS_VOLUME = "ranplan-results"
 
 app = modal.App("ranplan-eval")
 
@@ -46,7 +53,7 @@ image = (
     .add_local_dir(REPO_ROOT / "data" / "ballerup-free", f"{WORKSPACE}/data/ballerup-free")
 )
 secret = secret_from_env_file(("VLLM_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"))
-results = modal.Volume.from_name("ranplan-results", create_if_missing=True, version=2)
+results = modal.Volume.from_name(RESULTS_VOLUME, create_if_missing=True, version=2)
 
 
 # Modal may reclaim an ordinary CPU container mid-run, which cancels the eval; this one is kept, and retried
@@ -99,43 +106,61 @@ def evaluate(
         *config_flags,
         *shlex.split(flags),
     ]  # fmt: skip
-    run = subprocess.run(command, cwd=WORKSPACE, capture_output=True, text=True, check=False)
-    log = run.stdout + run.stderr
+    lines = []
+    with subprocess.Popen(command, cwd=WORKSPACE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+        for line in run.stdout:
+            sys.stdout.write(line)
+            lines.append(line)
+    log = "".join(lines)
     (folder / "eval.log").write_text(log)
     results.commit()
     files = {path.name: path.read_text() for path in folder.iterdir() if path.suffix in (".json", ".jsonl", ".yaml")}
     return {"returncode": run.returncode, "log": log[-6000:], "files": files}
 
 
-@app.local_entrypoint()
-def main(
-    model: str,
-    base_url: str,
-    out: str,
-    splits: str = "heldout,novel",
-    num_examples: int = 0,
-    num_samples: int = 3,
-    training_config: str = "",
-    overrides: str = "{}",
-    flags: str = "",
-) -> None:
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", required=True, help="Served model name.")
+    parser.add_argument("--base-url", required=True, help="OpenAI-compatible address of the server, ending in /v1.")
+    parser.add_argument("--out", required=True, type=Path, help="Local folder for the result files.")
+    parser.add_argument("--splits", nargs="+", default=["heldout", "novel"])
+    parser.add_argument("--num-examples", type=int, default=0, help="Scenarios per split (0 = all).")
+    parser.add_argument("--num-samples", type=int, default=3, help="Episodes per scenario.")
+    parser.add_argument("--training-config", default="", help="Recipe whose rollout settings the eval samples under.")
+    parser.add_argument("--overrides", default="{}", help="JSON object of top-level recipe keys for this run.")
+    parser.add_argument("--flags", default="", help="Further flags for ranplan/evaluate.py.")
+    parser.add_argument("--no-wait", action="store_true", help="Start the eval and return.")
+    return parser.parse_args()
+
+
+def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    folder = Path(out)
-    result = evaluate.remote(
-        folder.name,
-        model,
-        base_url,
-        splits.split(","),
-        num_examples,
-        num_samples,
-        training_config,
-        json.loads(overrides),
-        flags,
+    args = parse_args()
+    name = args.out.name
+    call = modal.Function.from_name(app.name, "evaluate").spawn(
+        name,
+        args.model,
+        args.base_url,
+        args.splits,
+        args.num_examples,
+        args.num_samples,
+        args.training_config,
+        json.loads(args.overrides),
+        args.flags,
     )
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, text in result["files"].items():
-        (folder / name).write_text(text)
+    fetch = f"modal volume get {RESULTS_VOLUME} {name} {args.out}"
+    logger.info("started %s on Modal; if this command is cut off, fetch the results with: %s", call.object_id, fetch)
+    if args.no_wait:
+        return
+    result = call.get()
+    args.out.mkdir(parents=True, exist_ok=True)
+    for file_name, text in result["files"].items():
+        (args.out / file_name).write_text(text)
     logger.info(result["log"])
     if result["returncode"] != 0:
         raise SystemExit(result["returncode"])
-    logger.info("wrote %s to %s", ", ".join(sorted(result["files"])), folder)
+    logger.info("wrote %s to %s", ", ".join(sorted(result["files"])), args.out)
+
+
+if __name__ == "__main__":
+    main()

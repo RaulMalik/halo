@@ -50,6 +50,20 @@ def test_brief_states_every_restriction_and_no_reference(campus, scenario):
     assert "reference" not in brief
 
 
+def test_each_restricted_site_carries_its_restriction_on_its_own_line(campus, scenario):
+    site_lines = render_brief(campus, scenario).split("Candidate sites")[1].splitlines()[1:]
+    marks = {line.split(" ")[0]: line.partition(")")[2].strip() for line in site_lines}
+    assert set(marks) == {scenario.label(site) for site in scenario.sites}
+    for site in scenario.sites:
+        label = scenario.label(site)
+        if site in scenario.forbidden_sites:
+            assert marks[label] == "PROTECTED LAND: do not build"
+        elif site in scenario.power_caps:
+            assert marks[label] == f"POWER LIMIT: at most {scenario.power_caps[site]:g} dBm"
+        else:
+            assert marks[label] == ""
+
+
 def test_a_search_never_exceeds_its_budget_or_the_restrictions(campus, scenario):
     for method in ("random", "greedy", "genetic"):
         result = run_search(campus, scenario, method, max_evaluations=40)
