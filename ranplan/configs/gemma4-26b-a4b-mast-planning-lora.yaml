@@ -106,6 +106,9 @@ lr_scheduler_type: cosine
 warmup_steps: 10
 
 # --- Optimization ---
+# A round holds one training row per assistant turn, about seven an episode, each the brief plus every turn
+# before it, one backbone call a row. packed_microbatch_tokens would bin them, but it needs a flash attention
+# backend and Gemma 4's 512-wide global heads run on SDPA only.
 moe_balancing: none
 gradient_checkpointing_kwargs:
   use_reentrant: true
@@ -123,6 +126,7 @@ eval_steps: 25
 eval_on_start: true
 
 # --- Logging ---
+log_phase_times: true
 logging_steps: 1
 logging_first_step: true
 report_to: none
