@@ -6,6 +6,8 @@ import pytest
 
 pytest.importorskip("modal")
 
+from ranplan.modal_secrets import named_keys  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -37,15 +39,17 @@ def test_serve_command_keys_the_server_and_names_the_parsers(modal_serve):
     assert "--chat-template" not in qwen and "--reasoning-parser" not in qwen
 
 
-def test_deploy_stops_without_a_server_key(modal_serve, monkeypatch, tmp_path):
-    monkeypatch.delenv("VLLM_API_KEY")
+def test_a_required_key_left_empty_stops_the_run(monkeypatch, tmp_path):
+    monkeypatch.delenv("VLLM_API_KEY", raising=False)
+    monkeypatch.delenv("HF_TOKEN", raising=False)
     env_file = tmp_path / ".env"
     env_file.write_text("HF_TOKEN=hf_x\nVLLM_API_KEY=\n")
     with pytest.raises(SystemExit, match="VLLM_API_KEY"):
-        modal_serve.deploy_secrets(env_file)
+        named_keys(("HF_TOKEN", "VLLM_API_KEY"), required=("VLLM_API_KEY",), env_file=env_file)
 
     env_file.write_text('# comment\nHF_TOKEN=hf_x\nVLLM_API_KEY="from-file"\nOTHER=1\n')
-    assert modal_serve.deploy_secrets(env_file) == {"HF_TOKEN": "hf_x", "VLLM_API_KEY": "from-file"}
+    keys = named_keys(("HF_TOKEN", "VLLM_API_KEY"), required=("VLLM_API_KEY",), env_file=env_file)
+    assert keys == {"HF_TOKEN": "hf_x", "VLLM_API_KEY": "from-file"}
 
 
 def test_an_unknown_preset_is_refused(modal_serve, monkeypatch):
