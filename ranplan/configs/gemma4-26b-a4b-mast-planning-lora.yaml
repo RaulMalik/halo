@@ -35,7 +35,7 @@ environment_type: mast_planning
 max_turns: 10                 # six simulation runs, the submission, and room to recover from a refused call
 environment_kwargs:
   restrictions: enforce       # a plan that breaks a client restriction grades 0
-  reasoning_effort: medium
+  reasoning_effort: low
   max_length_cutoff_recoveries: 2
   turn_overflow_penalty: 0.1  # running out of turns without a submission is worse than a poor submission
 
@@ -56,9 +56,12 @@ episode_timeout: 1800
 # --- Rollout generation ---
 rollout_temperature: 1.0
 rollout_top_p: 1.0
-rollout_max_tokens: 6144            # one turn: reasoning plus one tool call
-rollout_max_answer_tokens: 1024     # a plan of five masts is under 300 tokens
-rollout_max_episode_tokens: 32768
+# The planner answers with tool calls and no reasoning block. On 20 held-out scenarios x 3 episodes the base
+# model scored 0.61 this way at 719 completion tokens an episode, against 0.73 at 16,640 with reasoning on:
+# training has that gap to close, and a step of rollouts costs a twentieth as much.
+rollout_thinking: false
+rollout_max_tokens: 1024            # one turn: a plan of five masts is under 300 tokens
+rollout_max_episode_tokens: 8192
 rollout_reasoning_end_token: "<channel|>"
 
 enable_prefetch: true

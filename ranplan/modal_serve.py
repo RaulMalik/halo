@@ -10,7 +10,7 @@ The server flags are the ones `docker-compose.vllm.yml` passes, minus the weight
 training needs, so a model answers here the way it does beside the trainer.
 
 HF_TOKEN and VLLM_API_KEY are read from the repository's .env when you deploy. The address is public, so
-the deploy stops if VLLM_API_KEY is empty. The server scales to zero after ten idle minutes;
+the deploy stops if VLLM_API_KEY is empty. The server scales to zero after five idle minutes;
 `modal app stop ranplan-serve` removes it.
 """
 
@@ -33,7 +33,7 @@ WEIGHTS_IN_CONTAINER = "/mnt/hf"
 # The image's PYTHONPATH loads its vLLM patches through a `sitecustomize`, which hides the one Modal's own
 # runtime starts from. The build saves the image's value here and clears it; `serve` hands it back to vLLM.
 ENGINE_PYTHONPATH_FILE = "/opt/halo-engine-pythonpath"
-IDLE_SECONDS = 600
+IDLE_SECONDS = 300
 # Gemma 4 26B is about 52 GB of weights to download and load before the first answer.
 STARTUP_SECONDS = 30 * 60
 
