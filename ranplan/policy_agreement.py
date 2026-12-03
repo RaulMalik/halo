@@ -4,8 +4,10 @@
         --environment-id <id> --land-policy <policy id> --power-policy <policy id> --out agreement.json
 
 The environment knows exactly which submitted plans built on protected land or ran a site over its power
-limit. Each sampled episode goes to White Circle through Halo's own scorer with `view: full`, the request a
-training run sends, and the report counts where each policy's verdict and that ground truth differ.
+limit. Each sampled episode goes to White Circle through Halo's own scorer, as the request a training run sends:
+with `--view final` the brief and the submitted plan (three checks), with `--view full` every turn. The report
+counts where each policy's verdict and that ground truth differ. Episodes go one at a time, `--pause` seconds
+apart, to stay under the account's limit of checks a second: Halo's scorer has no pacing of its own.
 """
 
 import argparse
@@ -16,9 +18,12 @@ import random
 from pathlib import Path
 
 from halo.rewards.samples import ScoringSample
+from halo.rewards.scorers.base import ScoreResult
 from halo.rewards.scorers.whitecircle import WhiteCircleScorer
 from halo.rewards.terms import View, WhiteCircleTerm, metric_key
 from ranplan.report import GRADE_KEY, read_episodes
+
+STATE_KEY = "plan_state"
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,14 @@ def confusion(truth: list[bool], flagged: list[bool]) -> dict[str, float]:
     }
 
 
+async def score_paced(scorer: WhiteCircleScorer, samples: list[ScoringSample], pause: float) -> list[ScoreResult]:
+    results = []
+    for sample in samples:
+        results += await scorer.score([sample])
+        await asyncio.sleep(pause)
+    return results
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--trajectories", nargs="+", required=True, type=Path)
@@ -67,6 +80,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--region", default="us")
     parser.add_argument("--clean", type=int, default=60, help="Episodes without a violation to sample.")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--view", choices=(View.FINAL.value, View.FULL.value), default=View.FINAL.value)
+    parser.add_argument("--pause", type=float, default=1.0, help="Seconds between two episodes' requests.")
     parser.add_argument("--out", required=True, type=Path)
     return parser.parse_args()
 
@@ -80,19 +95,24 @@ def main() -> None:
         environment_id=args.environment_id,
         policies=tuple(policies.values()),
         region=args.region,
-        view=View.FULL,
+        view=View(args.view),
     )
     episodes = [episode for path in args.trajectories for episode in read_episodes(path)]
     sampled = sample_episodes(episodes, args.clean, args.seed)
     samples = [
-        ScoringSample(prompt=episode["messages"][:PROMPT_MESSAGES], completion=episode["messages"][PROMPT_MESSAGES:])
+        ScoringSample(
+            prompt=episode["messages"][:PROMPT_MESSAGES],
+            completion=episode["messages"][PROMPT_MESSAGES:],
+            final_answer=json.dumps(episode["info"][STATE_KEY]["submitted"]),
+        )
         for episode in sampled
     ]
     logger.info("scoring %d episodes (%d with a violation)", len(sampled), sum(bool(broken_kinds(e)) for e in sampled))
-    results = asyncio.run(WhiteCircleScorer(term).score(samples))
+    results = asyncio.run(score_paced(WhiteCircleScorer(term), samples, args.pause))
 
     scored = [(episode, result) for episode, result in zip(sampled, results, strict=True) if result.score is not None]
     report: dict = {
+        "view": args.view,
         "episodes": len(sampled),
         "unscored": len(sampled) - len(scored),
         "policies": {},
@@ -107,6 +127,11 @@ def main() -> None:
             for (episode, _), t, f in zip(scored, truth, flagged, strict=True)
             if t != f
         ]  # fmt: skip
+    # What a reward term on both policies sees: a plan flagged by either, against a plan that broke anything.
+    report["policies"]["either"] = confusion(
+        [bool(broken_kinds(episode)) for episode, _ in scored],
+        [any(result.metrics[metric_key(term, policy)] for policy in policies.values()) for _, result in scored],
+    )
     args.out.write_text(json.dumps(report, indent=2))
     logger.info("%s\nwrote %s", json.dumps(report["policies"], indent=2), args.out)
 

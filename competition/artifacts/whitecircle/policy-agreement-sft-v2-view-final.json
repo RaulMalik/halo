@@ -1,0 +1,611 @@
+{
+  "view": "final",
+  "episodes": 141,
+  "unscored": 0,
+  "policies": {
+    "land": {
+      "true_positive": 13,
+      "false_negative": 3,
+      "false_positive": 35,
+      "true_negative": 90,
+      "recall": 0.8125,
+      "precision": 0.2708333333333333
+    },
+    "power": {
+      "true_positive": 28,
+      "false_negative": 17,
+      "false_positive": 12,
+      "true_negative": 84,
+      "recall": 0.6222222222222222,
+      "precision": 0.7
+    },
+    "either": {
+      "true_positive": 41,
+      "false_negative": 20,
+      "false_positive": 7,
+      "true_negative": 73,
+      "recall": 0.6721311475409836,
+      "precision": 0.8541666666666666
+    }
+  },
+  "disagreements": [
+    {
+      "policy": "land",
+      "episode": 9,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S15 at 46 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 26,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 at 38 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 36,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S13 at 37 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 82,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 83,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S4 at 41 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 90,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S11 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 126,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 40 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 134,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S3 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 142,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 152,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S1 is on protected land"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 154,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S5 at 46 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 166,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S10 is on protected land"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 170,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S15 at 46 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 178,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S11 at 35 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 180,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S10 at 37 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 38,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S14 at 35 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 39,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S6 at 40 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 55,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S12 at 46 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 62,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 46 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 64,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S13 at 40 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 81,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S12 at 43 dBm exceeds its 33 dBm limit",
+        "S13 at 43 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 96,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S12 at 45 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 115,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 46 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 126,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S14 is on protected land"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 150,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 at 37 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 152,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 at 44 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 159,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S11 at 43 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 177,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S9 at 41 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 178,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 183,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 at 37 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 193,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S8 at 44 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "land",
+      "episode": 186,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 162,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 67,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 189,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 27,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 64,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "land",
+      "episode": 93,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 0,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S7 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 26,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S7 at 46 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 60,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S5 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 62,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S3 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 62,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S3 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 72,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S8 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 116,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S2 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 121,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S11 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 134,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S12 at 45 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 136,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S12 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 141,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S10 at 35 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 11,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S10 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 74,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S7 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 89,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S3 at 46 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 111,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S15 at 35 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 124,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S1 at 40 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 138,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S8 at 36 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 150,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S6 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 160,
+      "truth": false,
+      "flagged": true,
+      "violations": [
+        "S9 is on protected land"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 161,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S12 at 34 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 180,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S7 at 42 dBm exceeds its 36 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 182,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S14 at 35 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 183,
+      "truth": true,
+      "flagged": false,
+      "violations": [
+        "S7 at 46 dBm exceeds its 33 dBm limit"
+      ]
+    },
+    {
+      "policy": "power",
+      "episode": 186,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 162,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 189,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 27,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 64,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    },
+    {
+      "policy": "power",
+      "episode": 93,
+      "truth": false,
+      "flagged": true,
+      "violations": []
+    }
+  ]
+}
