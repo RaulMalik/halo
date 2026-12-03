@@ -5,7 +5,7 @@ import pytest
 
 from ranplan.brief import render_brief
 from ranplan.campus import load_campus
-from ranplan.expert import choose_runs, first_call_row, improving_plans, teacher_episode, tidy
+from ranplan.expert import candidate_plans, choose_runs, first_call_row, teacher_episode, tidy
 from ranplan.generate import build_scenario
 from ranplan.scenario import restriction_violations
 from ranplan.search import reference_search
@@ -27,12 +27,14 @@ def scenario(campus):
     pytest.fail("no restricted scenario among the first seeds")
 
 
-def test_the_ladder_rises_to_the_reference_and_obeys_the_client(campus, scenario):
-    ladder = improving_plans(campus, scenario)
-    scores = [score for score, _ in ladder]
-    assert scores == sorted(scores) and len({plan for _, plan in ladder}) == len(ladder)
-    assert normalise(scenario, scores[-1]) > 0.9
-    assert not any(restriction_violations(scenario, plan) for _, plan in ladder)
+def test_the_candidates_start_at_the_reference_differ_in_sites_and_obey_the_client(campus, scenario):
+    candidates = candidate_plans(campus, scenario)
+    scores = [score for score, _ in candidates]
+    assert scores == sorted(scores, reverse=True) and normalise(scenario, scores[0]) > 0.9
+    top = [plan for _, plan in candidates[: scenario.simulation_budget]]
+    assert len(top) == scenario.simulation_budget
+    assert len({frozenset(mast.site for mast in plan) for plan in top}) == len(top)
+    assert not any(restriction_violations(scenario, plan) for _, plan in candidates)
 
 
 def test_tidy_writes_whole_numbers_and_keeps_a_power_limit(campus, scenario):
@@ -66,14 +68,13 @@ def test_the_first_call_row_stops_at_the_first_plan(campus, scenario):
     assert row["prompt"][-1] == episode["prompt"][2] and row["tools"] == episode["tools"]
 
 
-def test_some_episodes_take_a_step_back_and_none_starts_low(campus, scenario):
-    ladder = improving_plans(campus, scenario)
-    score_of = {plan: score for score, plan in ladder}
-    setbacks = 0
-    for seed in range(40):
-        plans = choose_runs(scenario, ladder, np.random.default_rng(seed))
-        scores = [score_of[plan] for plan in plans]
-        assert max(scores) == ladder[-1][0]
-        assert normalise(scenario, min(scores)) > 0.5
-        setbacks += scores != sorted(scores)
-    assert 5 < setbacks < 35
+def test_the_runs_are_the_strongest_candidates_in_an_order_that_varies(campus, scenario):
+    candidates = candidate_plans(campus, scenario)
+    strongest = {plan for _, plan in candidates[: scenario.simulation_budget]}
+    best = candidates[0][1]
+    positions = set()
+    for seed in range(30):
+        plans = choose_runs(scenario, candidates, np.random.default_rng(seed))
+        assert set(plans) == strongest
+        positions.add(plans.index(best))
+    assert len(positions) >= 4

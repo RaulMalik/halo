@@ -1,5 +1,6 @@
-"""Teacher episodes for supervised training: my reference search's improving plans, replayed through the two
-tools a planner calls, so each row reads like a rollout of a planner that already knows the campus.
+"""Teacher episodes for supervised training: the strongest plans my reference search found, each on a different
+set of sites, replayed through the two tools a planner calls, so a row reads like a rollout of a planner that
+already knows the campus and tries one strong candidate per run.
 
     python -m ranplan.expert --scenarios data/scenarios/train.jsonl --out data/expert/train.jsonl
 
@@ -25,17 +26,13 @@ import numpy as np
 from .brief import SYSTEM_PROMPT
 from .campus import DOWNTILT_RANGE_DEG, POWER_RANGE_DBM, Campus, load_campus
 from .scenario import PlannedMast, Scenario
-from .search import SearchSpace, reference_search
+from .search import Plan, SearchSpace, reference_search
 from .session import OPENAI_TOOLS, SIMULATE_TOOL, SUBMIT_TOOL, PlanningSession
 
 logger = logging.getLogger(__name__)
 
 AZIMUTH_STEP_DEG = 5
 REASONING_EFFORT = "low"
-# Where an episode's first plan sits on the way from a random plan (0) to its best plan (1).
-FIRST_PLAN_LEVEL = (0.75, 0.92)
-# Share of episodes in which one run scores below the run before it, so the best plan is not always the last.
-SETBACK_RATE = 0.5
 
 BriefPlan = tuple[PlannedMast, ...]
 
@@ -57,33 +54,42 @@ def tidy(scenario: Scenario, space: SearchSpace, plan: BriefPlan) -> BriefPlan:
     return tuple(sorted(tidied, key=lambda mast: int(mast.site[1:])))
 
 
-def improving_plans(campus: Campus, scenario: Scenario) -> list[tuple[float, BriefPlan]]:
-    """The distinct tidied plans the reference search passed through, each with its score, worst first."""
+def candidate_plans(campus: Campus, scenario: Scenario) -> list[tuple[float, BriefPlan]]:
+    """The best tidied plan of each set of sites the reference search scored, with its score, best first. Past the
+    first plan of a site set come the search's other improving plans, so a scenario with few usable sites still
+    fills an episode."""
     space = reference_search(campus, scenario)
     scored: dict[BriefPlan, float] = {}
-    for plan in space.improving_plans:
+
+    def add(plan: Plan) -> None:
         brief_plan = tidy(scenario, space, scenario.to_brief(plan))
         if brief_plan not in scored:
             scored[brief_plan] = space.objective.score(scenario.to_campus(brief_plan))
-    return sorted(((score, plan) for plan, score in scored.items()), key=lambda item: item[0])
+
+    by_sites = sorted(space.best_by_sites.values(), key=lambda item: -item[0])
+    for _, plan in by_sites[: 4 * scenario.simulation_budget]:
+        add(plan)
+    one_per_site_set: dict[frozenset[str], BriefPlan] = {}
+    for plan in sorted(scored, key=lambda plan: -scored[plan]):
+        one_per_site_set.setdefault(frozenset(mast.site for mast in plan), plan)
+    candidates = list(one_per_site_set.values())
+    for plan in reversed(space.improving_plans):
+        if len(candidates) >= scenario.simulation_budget:
+            break
+        add(plan)
+        brief_plan = tidy(scenario, space, scenario.to_brief(plan))
+        if brief_plan not in candidates:
+            candidates.append(brief_plan)
+    return sorted(((scored[plan], plan) for plan in candidates), key=lambda item: -item[0])
 
 
 def choose_runs(
-    scenario: Scenario, ladder: list[tuple[float, BriefPlan]], rng: np.random.Generator
+    scenario: Scenario, candidates: list[tuple[float, BriefPlan]], rng: np.random.Generator
 ) -> list[BriefPlan]:
-    """The plans an episode simulates, in order: spread from a good first plan up to the best one, and in some
-    episodes with one setback. Fewer than the budget when the search passed through fewer distinct plans."""
-    best_score = ladder[-1][0]
-    floor = scenario.random_score + rng.uniform(*FIRST_PLAN_LEVEL) * (best_score - scenario.random_score)
-    first = next(index for index, (score, _) in enumerate(ladder) if score >= floor)
-    runs = min(scenario.simulation_budget, len(ladder))
-    first = min(first, len(ladder) - runs)
-    picks = np.unique(np.linspace(first, len(ladder) - 1, runs).round().astype(int))
-    plans = [ladder[index][1] for index in picks]
-    if len(plans) > 1 and rng.random() < SETBACK_RATE:
-        position = int(rng.integers(1, len(plans)))
-        plans[position - 1], plans[position] = plans[position], plans[position - 1]
-    return plans
+    """The plans an episode simulates: the strongest candidates, one per run, in an order that says nothing about
+    which is best. Fewer than the budget when the search found fewer distinct plans."""
+    plans = [plan for _, plan in candidates[: scenario.simulation_budget]]
+    return [plans[index] for index in rng.permutation(len(plans))]
 
 
 def tool_call(index: int, tool: str, plan: BriefPlan) -> dict[str, Any]:
@@ -97,7 +103,7 @@ def teacher_episode(campus: Campus, scenario: Scenario, brief: str) -> dict[str,
     """The whole-episode row: the brief, the simulated plans with the simulator's own reports, and the best of
     them submitted."""
     rng = np.random.default_rng([scenario.seed, 104729])
-    plans = choose_runs(scenario, improving_plans(campus, scenario), rng)
+    plans = choose_runs(scenario, candidate_plans(campus, scenario), rng)
     session = PlanningSession(scenario, campus=campus)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},

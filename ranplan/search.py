@@ -59,6 +59,8 @@ class SearchSpace:
         self.best_so_far: list[float] = []
         # Every plan that beat all plans scored before it, in the order found; the last one is `best_plan`.
         self.improving_plans: list[Plan] = []
+        # The best plan scored on each set of sites, with its score.
+        self.best_by_sites: dict[frozenset[int], tuple[float, Plan]] = {}
 
         weights = self.objective.weights
         self._demand_centre = weights @ campus.point_xy
@@ -67,6 +69,9 @@ class SearchSpace:
         if len(self.best_so_far) >= self.max_evaluations:
             raise BudgetSpent
         value = self.objective.score(plan)
+        sites = frozenset(mast.site for mast in plan)
+        if sites not in self.best_by_sites or value > self.best_by_sites[sites][0]:
+            self.best_by_sites[sites] = (value, tuple(plan))
         if value > self.best_score:
             self.best_score, self.best_plan = value, tuple(plan)
             self.improving_plans.append(self.best_plan)

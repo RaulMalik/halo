@@ -5,6 +5,7 @@
 
 Run both from the repository root. The adapter folder (a checkpoint a LoRA run saved) is uploaded to the
 `ranplan-checkpoints` Volume, and Halo's merge tool, in Halo's image, writes the standalone checkpoint beside it.
+Without `--adapter` the adapter is the one a run on Modal already left there under `<name>`.
 The base is read at the commit the adapter records. `RANPLAN_CHECKPOINT=<name>` then serves the result
 (`ranplan/modal_serve.py`). The merge needs no GPU and runs whether or not this machine stays connected.
 
@@ -110,7 +111,7 @@ def upload_adapter(folder: Path, name: str) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--adapter", required=True, type=Path, help="Local folder of the saved LoRA checkpoint.")
+    parser.add_argument("--adapter", type=Path, help="Local folder of the saved LoRA checkpoint, to upload.")
     parser.add_argument("--name", required=True, help="Name of the merged checkpoint, which the serve app takes.")
     parser.add_argument("--flags", default=DEFAULT_FLAGS, help="Flags for Halo's merge tool.")
     parser.add_argument("--no-wait", action="store_true", help="Start the merge and return.")
@@ -120,7 +121,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = parse_args()
-    upload_adapter(args.adapter, args.name)
+    if args.adapter:
+        upload_adapter(args.adapter, args.name)
     call = modal.Function.from_name(app.name, "merge").spawn(args.name, args.flags)
     logger.info("started %s on Modal; `modal app logs %s` follows it", call.object_id, app.name)
     if args.no_wait:
