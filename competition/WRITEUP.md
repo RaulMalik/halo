@@ -175,13 +175,19 @@ torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast
     --model_name_or_path=<merged model> --max_steps=24 --learning_rate=1e-5 \
     --lr_scheduler_type=constant_with_warmup --warmup_steps=3
 
+# serve a model for the eval, in Halo's vLLM image (halo:vllm-0.32.0-1.3.0)
+vllm serve <model> --port 8000 --dtype auto --moe-backend triton --return-tokens-as-token-ids \
+    --logprobs-mode processed_logprobs --enable-prefix-caching --enable-auto-tool-choice \
+    --tool-call-parser gemma4 --reasoning-parser gemma4 \
+    --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name <served model name>
+
 # eval, for the base model and the trained one
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> \
     --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
     --out <output folder>
 ```
 
-<!-- To add: the vLLM launch command, and links to the public model, datasets and repository. -->
+<!-- To add: links to the public model, datasets and repository. -->
 
 ## Third-party materials
 
