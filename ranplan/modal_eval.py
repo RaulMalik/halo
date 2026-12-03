@@ -19,12 +19,17 @@ for one run (a JSON object; `null` removes a key). The config the run used is sa
 
     --training-config ranplan/configs/<recipe>.yaml --overrides '{"rollout_max_thinking_tokens": 512}'
 
-`--flags` passes further flags to `ranplan/evaluate.py`.
+`--flags` passes further flags to `ranplan/evaluate.py`. A model behind another service than our own server needs
+that service's key: `--api-key-variable OPENROUTER_API_KEY` hands the eval the key of that name from the
+repository's .env as it was when the app was deployed.
+
+    --model <provider>/<model> --base-url https://openrouter.ai/api/v1 --api-key-variable OPENROUTER_API_KEY
 """
 
 import argparse
 import json
 import logging
+import os
 import shlex
 import subprocess
 import sys
@@ -52,7 +57,8 @@ image = (
     .add_local_dir(REPO_ROOT / "data" / "scenarios", f"{WORKSPACE}/data/scenarios")
     .add_local_dir(REPO_ROOT / "data" / "ballerup-free", f"{WORKSPACE}/data/ballerup-free")
 )
-secret = secret_from_env_file(("VLLM_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY"))
+API_KEY_VARIABLES = ("VLLM_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "MISTRAL_API_KEY")
+secret = secret_from_env_file(API_KEY_VARIABLES)
 results = modal.Volume.from_name(RESULTS_VOLUME, create_if_missing=True, version=2)
 
 
@@ -78,6 +84,7 @@ def evaluate(
     training_config: str,
     overrides: dict,
     flags: str,
+    api_key_variable: str = "",
 ) -> dict:
     """Runs the eval command into the Volume's `name` folder and returns its exit code, the end of its log and
     every result file as text."""
@@ -106,8 +113,11 @@ def evaluate(
         *config_flags,
         *shlex.split(flags),
     ]  # fmt: skip
+    # The eval reads its key from VLLM_API_KEY, so another service's key goes there and never onto a command line.
+    env = {**os.environ, "VLLM_API_KEY": os.environ[api_key_variable]} if api_key_variable else None
     lines = []
-    with subprocess.Popen(command, cwd=WORKSPACE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as run:
+    output = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT, "text": True}
+    with subprocess.Popen(command, cwd=WORKSPACE, env=env, **output) as run:
         for line in run.stdout:
             sys.stdout.write(line)
             lines.append(line)
@@ -129,6 +139,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--training-config", default="", help="Recipe whose rollout settings the eval samples under.")
     parser.add_argument("--overrides", default="{}", help="JSON object of top-level recipe keys for this run.")
     parser.add_argument("--flags", default="", help="Further flags for ranplan/evaluate.py.")
+    parser.add_argument(
+        "--api-key-variable",
+        default="",
+        choices=("", *API_KEY_VARIABLES),
+        help="Name of the key the endpoint takes (default: the eval's own choice, our server's key first).",
+    )
     parser.add_argument("--no-wait", action="store_true", help="Start the eval and return.")
     return parser.parse_args()
 
@@ -147,6 +163,7 @@ def main() -> None:
         args.training_config,
         json.loads(args.overrides),
         args.flags,
+        args.api_key_variable,
     )
     fetch = f"modal volume get {RESULTS_VOLUME} {name} {args.out}"
     logger.info("started %s on Modal; if this command is cut off, fetch the results with: %s", call.object_id, fetch)
