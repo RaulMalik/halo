@@ -55,8 +55,8 @@ The summaries behind these numbers are in `competition/artifacts/`.
 
 One training seed for each run. The supervised model hands in a plan that breaks a restriction in 5% of episodes
 (power above a site's limit, or a mast on protected land), which scores 0; the simulator does not flag it. The
-adapter on Hugging Face (`zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-lora`) is private until the final
-submission, the training data is not uploaded yet, and the general-capability check has not been run.
+adapter on Hugging Face (`zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-lora`) and the two datasets are private
+until the final submission, and the general-capability check has not been run.
 
 ## Acknowledgment
 
