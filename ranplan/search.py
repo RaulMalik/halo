@@ -57,6 +57,8 @@ class SearchSpace:
         self.best_plan: Plan = ()
         self.best_score = -math.inf
         self.best_so_far: list[float] = []
+        # Every plan that beat all plans scored before it, in the order found; the last one is `best_plan`.
+        self.improving_plans: list[Plan] = []
 
         weights = self.objective.weights
         self._demand_centre = weights @ campus.point_xy
@@ -67,6 +69,7 @@ class SearchSpace:
         value = self.objective.score(plan)
         if value > self.best_score:
             self.best_score, self.best_plan = value, tuple(plan)
+            self.improving_plans.append(self.best_plan)
         self.best_so_far.append(self.best_score)
         return value
 
@@ -271,13 +274,13 @@ def run_search(
     return space.result()
 
 
-def solve_reference(
+def reference_search(
     campus: Campus,
     scenario: Scenario,
     respect_restrictions: bool = True,
     genetic_evaluations: int = 3000,
-) -> SearchResult:
-    """The best plan I can find for a scenario: greedy, then a genetic search seeded with it, then a polish."""
+) -> SearchSpace:
+    """The search space after my strongest search: greedy, then a genetic search seeded with it, then a polish."""
     rng = np.random.default_rng([scenario.seed, 7919])
     space = SearchSpace(campus, scenario, max_evaluations=10**9, respect_restrictions=respect_restrictions)
     greedy(space, rng)
@@ -287,4 +290,14 @@ def solve_reference(
         genetic(space, rng, seeds=(seed_plan,))
     space.max_evaluations = 10**9
     refine(space, space.best_plan)
-    return space.result()
+    return space
+
+
+def solve_reference(
+    campus: Campus,
+    scenario: Scenario,
+    respect_restrictions: bool = True,
+    genetic_evaluations: int = 3000,
+) -> SearchResult:
+    """The best plan I can find for a scenario."""
+    return reference_search(campus, scenario, respect_restrictions, genetic_evaluations).result()
