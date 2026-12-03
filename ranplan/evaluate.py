@@ -7,6 +7,9 @@ python ranplan/evaluate.py --model <served name> --base_url http://localhost:800
 dataset id with those splits. Every other flag is passed on to Halo's `eval_env.py` (for example
 `--training_config`, `--temperature`, `--max_workers`). The same command scores the base model, a tuned
 checkpoint and any API model behind an OpenAI-compatible endpoint.
+
+Without `--base_url` the server is the one `VLLM_SERVER_URL` names, else Halo's local default. `--seed N` makes
+the sampling repeatable: episode k of every scenario is sampled with seed N + k.
 """
 
 import argparse
@@ -17,6 +20,7 @@ from pathlib import Path
 from unittest import mock
 
 from halo.entrypoints.generic_env_eval import run_generic_env_eval
+from halo.env import env_pinned, env_str
 from halo.log import configure_cli_logging
 from ranplan.halo_env import ENVIRONMENT_TYPE, SCENARIO_FIELD
 from ranplan.report import format_table, read_episodes, summarise
@@ -26,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 # A plan within a tenth of my reference optimiser counts as a success in Halo's own success@k line.
 SUCCESS_THRESHOLD = 0.9
+SERVER_URL_VARIABLE = "VLLM_SERVER_URL"
+EXTRA_BODY_VARIABLE = "HALO_EVAL_EXTRA_BODY"
+API_PATH = "/v1"
 
 
 def parse_args() -> tuple[argparse.Namespace, list[str]]:
@@ -35,10 +42,22 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument("--out", required=True, type=Path, help="Folder for trajectories and summary.json.")
     parser.add_argument("--num_examples", type=int, default=0, help="Scenarios per split (0 = all).")
     parser.add_argument("--num_samples", type=int, default=3, help="Episodes per scenario.")
+    parser.add_argument("--seed", type=int, default=None, help="Sampling seed (default: unseeded sampling).")
     return parser.parse_known_args()
 
 
-def eval_argv(args: argparse.Namespace, split: str, trajectories: Path, passthrough: list[str]) -> list[str]:
+def server_flags(passthrough: list[str]) -> list[str]:
+    """`--base_url` from `VLLM_SERVER_URL`, with the API path added when the address lacks it; nothing when the
+    command line names the server or the variable is unset."""
+    address = (env_str(SERVER_URL_VARIABLE) or "").rstrip("/")
+    if not address or any(flag.split("=")[0] == "--base_url" for flag in passthrough):
+        return []
+    return ["--base_url", address if address.endswith(API_PATH) else address + API_PATH]
+
+
+def eval_argv(
+    args: argparse.Namespace, split: str, num_samples: int, trajectories: Path, passthrough: list[str]
+) -> list[str]:
     local = Path(args.data)
     dataset = ["--dataset", str(local / f"{split}.jsonl")] if local.is_dir() else ["--dataset", args.data]
     return [
@@ -50,11 +69,38 @@ def eval_argv(args: argparse.Namespace, split: str, trajectories: Path, passthro
         "--group_by", "split",
         "--id_field", "seed",
         "--num_examples", str(args.num_examples),
-        "--num_samples", str(args.num_samples),
+        "--num_samples", str(num_samples),
         "--success_threshold", str(SUCCESS_THRESHOLD),
         "--save_trajectories", str(trajectories),
+        *server_flags(passthrough),
         *passthrough,
     ]  # fmt: skip
+
+
+def run_eval(argv: list[str]) -> None:
+    with mock.patch.object(sys, "argv", argv):
+        eval_args = parse_eval_args()
+    run_generic_env_eval(eval_args)
+
+
+def run_seeded(args: argparse.Namespace, split: str, trajectories: Path, passthrough: list[str]) -> None:
+    """One eval pass per episode index, each under its own seed, joined into `trajectories` with the first pass's
+    meta line. A request carries one seed, so a single pass would sample a scenario's episodes alike."""
+    extra_body = json.loads(env_str(EXTRA_BODY_VARIABLE) or "{}")
+    with trajectories.open("w") as joined:
+        for sample in range(args.num_samples):
+            part = trajectories.with_suffix(f".sample{sample}.jsonl")
+            with env_pinned(EXTRA_BODY_VARIABLE, json.dumps({**extra_body, "seed": args.seed + sample})):
+                run_eval(eval_argv(args, split, 1, part, passthrough))
+            with part.open() as handle:
+                for line in handle:
+                    record = json.loads(line)
+                    if record.get("type") == "episode":
+                        record["sample_index"] = sample
+                    elif sample:
+                        continue
+                    joined.write(json.dumps(record) + "\n")
+            part.unlink()
 
 
 def main() -> None:
@@ -65,9 +111,10 @@ def main() -> None:
     summary = {}
     for split in args.splits:
         trajectories = args.out / f"{split}.jsonl"
-        with mock.patch.object(sys, "argv", eval_argv(args, split, trajectories, passthrough)):
-            eval_args = parse_eval_args()
-        run_generic_env_eval(eval_args)
+        if args.seed is None:
+            run_eval(eval_argv(args, split, args.num_samples, trajectories, passthrough))
+        else:
+            run_seeded(args, split, trajectories, passthrough)
         summary[split] = summarise(read_episodes(trajectories))
 
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2))

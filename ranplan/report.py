@@ -26,9 +26,14 @@ def read_episodes(path: str | Path) -> list[dict[str, Any]]:
     return episodes
 
 
+def is_lost(episode: dict[str, Any]) -> bool:
+    """Whether the driver lost the episode: the endpoint failed one of its requests, or no grade came back."""
+    return bool(episode.get("generation_error")) or (episode.get("info") or {}).get(GRADE_KEY) is None
+
+
 def summarise(episodes: list[dict[str, Any]]) -> dict[str, Any]:
-    """Means over graded episodes. An episode the driver lost (no grade) is counted apart, never as a zero."""
-    graded = [e["info"][GRADE_KEY] for e in episodes if (e.get("info") or {}).get(GRADE_KEY) is not None]
+    """Means over graded episodes. An episode the driver lost is counted apart, never as a zero."""
+    graded = [e["info"][GRADE_KEY] for e in episodes if not is_lost(e)]
     lost = len(episodes) - len(graded)
     if not graded:
         return {"episodes": 0, "lost": lost}
