@@ -49,8 +49,9 @@ The summaries behind these numbers are in `competition/artifacts/`.
 
 ## Limits
 
-First run only: one training seed, and the score stopped rising after about step 100 of 200. The trained model is
-not yet on Hugging Face, and the general-capability check has not been run.
+First run only: one training seed, and the score stopped rising after about step 100 of 200. The adapter on Hugging Face
+(`zerocopyeng/gemma-4-26b-a4b-mast-planning-lora`) is private until the final submission, and the general-capability
+check has not been run.
 
 ## Acknowledgment
 

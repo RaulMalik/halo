@@ -113,7 +113,7 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: ""        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "zerocopyeng/gemma-4-26b-a4b-mast-planning-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
   recipe: "ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml"        # path of the Halo config you trained with
   command: "torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --rollout_server_url=http://<vllm server>:8000 --output_dir=<output folder> --save_total_limit=10"           # the training command you ran. Its seed goes in result.seed.
@@ -169,7 +169,7 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
 artifacts: ["competition/artifacts"]     # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
 notes: ""           # free form: anything else the judges should know
-limitations: "First run only: one training seed, and the score stopped rising after about step 100 of 200. The trained model is not yet on Hugging Face, and the general-capability check has not been run."     # free form: where it does not help, what it costs, what you did not test
+limitations: "First run only: one training seed, and the score stopped rising after about step 100 of 200. The adapter on Hugging Face is private until the final submission, and the general-capability check has not been run."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
