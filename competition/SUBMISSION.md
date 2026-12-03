@@ -60,8 +60,9 @@ The summaries behind these numbers are in `competition/artifacts/`.
 One training seed for each run. The GRPO stage is 24 steps, and its reward was still rising when it ended. About
 1% of episodes still hand in a plan that breaks a restriction, which scores 0. The adapters, the merged model
 (`zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-grpo-lora` is the reported one) and the two datasets on Hugging
-Face are private until the final submission. The general check is run on the supervised model and on base, not
-yet on the reported model.
+Face are private until the final submission. On the general check (`ranplan/general_check.py`) the reported model
+matches base with thinking off. With thinking on and a 2,048-token cap both models often reason to the cap and
+return no answer, the reported model more often (the counts are in the manifest's `limitations`).
 
 ## Acknowledgment
 
