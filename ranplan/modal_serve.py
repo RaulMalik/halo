@@ -2,8 +2,10 @@
 
     modal deploy -m ranplan.modal_serve                            # Qwen3-4B on one H100
     RANPLAN_SERVE=gemma4-26b modal deploy -m ranplan.modal_serve   # Gemma 4 26B-A4B
+    RANPLAN_SERVE=gemma4-26b RANPLAN_CHECKPOINT=<name> modal deploy -m ranplan.modal_serve
 
-Run both from the repository root. The deploy prints the server's address; `ranplan/modal_eval.py` scores
+Run them from the repository root. The last one serves a trained model: the merged checkpoint
+`ranplan/modal_merge.py` wrote under `<name>`, with the preset's parsers and template, answering as model `<name>`. The deploy prints the server's address; `ranplan/modal_eval.py` scores
 a model behind it, and so does `ranplan/evaluate.py` on any machine that runs Halo.
 
 The server flags are the ones `docker-compose.vllm.yml` passes, minus the weight-transfer link that only
@@ -22,14 +24,20 @@ from pathlib import Path
 import modal
 
 from ranplan.modal_secrets import REPO_ROOT, secret_from_env_file
+from ranplan.modal_volumes import (
+    CHECKPOINTS_IN_CONTAINER,
+    CHECKPOINTS_VOLUME,
+    WEIGHTS_IN_CONTAINER,
+    WEIGHTS_VOLUME,
+    merged_checkpoint_path,
+)
 
 VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
 PORT = 8000
 PRESET_VARIABLE = "RANPLAN_SERVE"
+CHECKPOINT_VARIABLE = "RANPLAN_CHECKPOINT"
 GPU_VARIABLE = "RANPLAN_GPU"
 TEMPLATES_IN_IMAGE = "/jinja-templates"
-# The image's own Hugging Face cache folder is not empty, and Modal mounts a Volume only on an empty path.
-WEIGHTS_IN_CONTAINER = "/mnt/hf"
 # The image's PYTHONPATH loads its vLLM patches through a `sitecustomize`, which hides the one Modal's own
 # runtime starts from. The build saves the image's value here and clears it; `serve` hands it back to vLLM.
 ENGINE_PYTHONPATH_FILE = "/opt/halo-engine-pythonpath"
@@ -67,9 +75,10 @@ def chosen_preset() -> Preset:
     return PRESETS[name]
 
 
-def serve_command(preset: Preset, api_key: str) -> list[str]:
+def serve_command(preset: Preset, api_key: str, checkpoint: str = "") -> list[str]:
+    """The server's command line for the preset's base model, or for the merged checkpoint `checkpoint` of it."""
     command = [
-        "vllm", "serve", preset.model,
+        "vllm", "serve", merged_checkpoint_path(checkpoint) if checkpoint else preset.model,
         "--port", str(PORT),
         "--api-key", api_key,
         "--dtype", "auto",
@@ -84,6 +93,8 @@ def serve_command(preset: Preset, api_key: str) -> list[str]:
         command += ["--chat-template", f"{TEMPLATES_IN_IMAGE}/{preset.chat_template}"]
     if preset.reasoning_parser:
         command += ["--reasoning-parser", preset.reasoning_parser]
+    if checkpoint:
+        command += ["--served-model-name", checkpoint]
     return command
 
 
@@ -102,19 +113,21 @@ image = (
             "PYTHONPATH": "",
             "HF_HOME": WEIGHTS_IN_CONTAINER,
             PRESET_VARIABLE: os.environ.get(PRESET_VARIABLE, DEFAULT_PRESET),
+            CHECKPOINT_VARIABLE: os.environ.get(CHECKPOINT_VARIABLE, ""),
         }
     )
     .add_local_dir(REPO_ROOT / "jinja-templates", TEMPLATES_IN_IMAGE)
 )
 # The address is public, so a deploy without a server key stops here.
 secret = secret_from_env_file(("HF_TOKEN", "VLLM_API_KEY"), required=("VLLM_API_KEY",))
-weights = modal.Volume.from_name("ranplan-hf-cache", create_if_missing=True, version=2)
+weights = modal.Volume.from_name(WEIGHTS_VOLUME, create_if_missing=True, version=2)
+checkpoints = modal.Volume.from_name(CHECKPOINTS_VOLUME, create_if_missing=True, version=2)
 
 
 @app.function(
     image=image,
     gpu=os.environ.get(GPU_VARIABLE, preset.gpu),
-    volumes={WEIGHTS_IN_CONTAINER: weights},
+    volumes={WEIGHTS_IN_CONTAINER: weights, CHECKPOINTS_IN_CONTAINER: checkpoints},
     secrets=[secret],
     timeout=24 * 3600,
     scaledown_window=IDLE_SECONDS,
@@ -124,4 +137,5 @@ weights = modal.Volume.from_name("ranplan-hf-cache", create_if_missing=True, ver
 @modal.web_server(port=PORT, startup_timeout=STARTUP_SECONDS)
 def serve() -> None:
     engine_env = {**os.environ, "PYTHONPATH": Path(ENGINE_PYTHONPATH_FILE).read_text()}
-    subprocess.Popen(serve_command(preset, os.environ["VLLM_API_KEY"]), env=engine_env)
+    command = serve_command(preset, os.environ["VLLM_API_KEY"], os.environ.get(CHECKPOINT_VARIABLE, ""))
+    subprocess.Popen(command, env=engine_env)

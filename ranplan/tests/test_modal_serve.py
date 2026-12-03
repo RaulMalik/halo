@@ -39,6 +39,15 @@ def test_serve_command_keys_the_server_and_names_the_parsers(modal_serve):
     assert "--chat-template" not in qwen and "--reasoning-parser" not in qwen
 
 
+def test_a_checkpoint_is_served_from_the_volume_under_its_own_name(modal_serve):
+    preset = modal_serve.PRESETS["gemma4-26b"]
+    command = modal_serve.serve_command(preset, "secret", checkpoint="main-step200")
+    assert command[:3] == ["vllm", "serve", "/mnt/checkpoints/merged/main-step200"]
+    assert command[command.index("--served-model-name") + 1] == "main-step200"
+    assert command[command.index("--chat-template") + 1] == "/jinja-templates/gemma4/gemma4-reasoning-effort.jinja"
+    assert "--served-model-name" not in modal_serve.serve_command(preset, "secret")
+
+
 def test_a_required_key_left_empty_stops_the_run(monkeypatch, tmp_path):
     monkeypatch.delenv("VLLM_API_KEY", raising=False)
     monkeypatch.delenv("HF_TOKEN", raising=False)
