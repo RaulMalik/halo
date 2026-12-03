@@ -31,7 +31,7 @@ track: "ft-gemma"
 partner_tracks: []
 
 # One line naming what you did, for example "Fused MoE router removes two host syncs per layer".
-title: "Gemma 4 learns to plan 5G masts on a ray-traced campus with six simulator runs, by multi-turn GRPO"
+title: "Gemma 4 learns to plan 5G masts on a ray-traced campus with six simulator runs"
 
 # What you changed, where, and why it is better. Anyone can read it once you push this file to your public fork.
 description: >-
@@ -39,8 +39,11 @@ description: >-
   ray-traced university campus, tests mast layouts with a `simulate` tool (six runs) and hands one in with
   `submit`. The reward is the demand satisfied under a validated link budget, placed between a random plan (0)
   and a reference optimiser (1); a plan that breaks a client restriction scores 0. Gemma 4 26B-A4B is trained
-  on it with async GRPO and LoRA, with reasoning off. Scenario generation, baselines, the eval command and the
-  launchers for Hugging Face Jobs and Modal are in ranplan/.
+  on it with LoRA and reasoning off, in two ways: Halo's SFT on episodes of a search teacher that tries six
+  strong plans on six different sets of sites and hands in the best (ranplan/expert.py), and Halo's async GRPO
+  on the environment's reward. The supervised model is the one reported; the GRPO run from the base model is
+  kept as a second point. Scenario generation, baselines, the eval command and the launchers for Hugging Face
+  Jobs and Modal are in ranplan/.
 
 # The commit of whitecircle/halo's competition branch that your work starts from: 40 lowercase hex
 # characters. It has to be a Halo commit, not one of your own. setup.sh fills it in. Everything between it
@@ -77,19 +80,21 @@ result:
   metric: "normalised plan score on 200 held-out scenarios (0 = random plan, 1 = reference optimiser)"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "score"
   baseline: 0.5823    # headline number WITHOUT your change (base commit, or the base model)
-  value: 0.6996     # the same WITH it
+  value: 0.7550     # the same WITH it
   repeats: 3        # how many times you measured each side. At least 3.
   seed: null
-  conditions: "600 episodes per split: 200 scenarios, 3 episodes each. Reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced. Trained model: step 200 of 200, 48 episodes a step."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "600 episodes per split: 200 scenarios, 3 episodes each. Reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced. Trained model: supervised run gemma4-sft-v2, step 733 (1 epoch over 16,000 teacher rows from 8,000 training scenarios). The GRPO points are run gemma4-main-v1 from the base model, 48 episodes a step."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
-    - {label: "heldout, step 200", baseline: 0.5823, value: 0.6996}
-    - {label: "novel sites, step 200", baseline: 0.5756, value: 0.7173}
-    - {label: "heldout, step 150", baseline: 0.5823, value: 0.7054}
-    - {label: "novel sites, step 150", baseline: 0.5756, value: 0.7121}
+    - {label: "heldout, supervised", baseline: 0.5823, value: 0.7550}
+    - {label: "novel sites, supervised", baseline: 0.5756, value: 0.7427}
+    - {label: "heldout, GRPO from base, step 200", baseline: 0.5823, value: 0.6996}
+    - {label: "novel sites, GRPO from base, step 200", baseline: 0.5756, value: 0.7173}
+    - {label: "heldout, GRPO from base, step 150", baseline: 0.5823, value: 0.7054}
+    - {label: "novel sites, GRPO from base, step 150", baseline: 0.5756, value: 0.7121}
   # for example: - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -113,12 +118,12 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "zerocopyeng/gemma-4-26b-a4b-mast-planning-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
+  checkpoint: "zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work;
                         # make it public for your final submission.
-  recipe: "ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml"        # path of the Halo config you trained with
-  command: "torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --rollout_server_url=http://<vllm server>:8000 --output_dir=<output folder> --save_total_limit=10"           # the training command you ran. Its seed goes in result.seed.
+  recipe: "ranplan/configs/gemma4-26b-a4b-mast-planning-sft-lora.yaml"        # path of the Halo config you trained with
+  command: "python ranplan/sft.py ranplan/configs/gemma4-26b-a4b-mast-planning-sft-lora.yaml --output_dir=<output folder> --num_train_epochs=1 --save_steps=100 --eval_steps=100"           # the training command you ran. Its seed goes in result.seed.
   dataset: ""           # where your FULL training dataset is, on HuggingFace
-  dataset_code: "ranplan/generate.py"   # path of the code that generated it
+  dataset_code: "ranplan/expert.py"   # path of the code that generated it
   generated_with: []    # models that generated the data, each as "<service>: <model>"
   eval_command: "VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: ""         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
@@ -169,7 +174,7 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
 artifacts: ["competition/artifacts"]     # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
 notes: ""           # free form: anything else the judges should know
-limitations: "First run only: one training seed, and the score stopped rising after about step 100 of 200. The adapter on Hugging Face is private until the final submission, and the general-capability check has not been run."     # free form: where it does not help, what it costs, what you did not test
+limitations: "One training seed for each run. The supervised model hands in a plan that breaks a restriction in 5% of episodes (power above a site's limit, or a mast on protected land), which scores 0; the simulator does not flag it. The adapter on Hugging Face is private until the final submission, the training data is not uploaded yet, and the general-capability check has not been run."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

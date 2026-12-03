@@ -19,19 +19,23 @@ A new Halo environment, `mast_planning` (`ranplan/halo_env.py`), teaches a model
 university campus. The model reads a planning brief, tests layouts with a `simulate` tool (six runs) and hands one
 in with `submit`. The reward is the demand satisfied under a validated link budget, placed between a random plan
 (0) and a reference optimiser (1), and a plan that breaks a client restriction scores 0. Gemma 4 26B-A4B is trained
-on it with Halo's async GRPO and LoRA, with reasoning off. Scenario generation, classical baselines, the eval
-command and the launchers are in `ranplan/`.
+on it with LoRA and reasoning off, in two ways: Halo's SFT on episodes of a search teacher that tries six strong
+plans on six different sets of sites and hands in the best (`ranplan/expert.py`), and Halo's async GRPO on the
+environment's reward. The supervised model is the one reported; the GRPO run from the base model is kept as a
+second point. Scenario generation, classical baselines, the eval command and the launchers are in `ranplan/`.
 
 ## Result
 
-Normalised plan score on 200 held-out scenarios: 0.5823 for the base model, 0.6996 after training (step 200 of
-200, trained on H200). Each number is 600 episodes: 200 scenarios, 3 episodes each, reasoning off, temperature 1.0,
-top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced.
+Normalised plan score on 200 held-out scenarios: 0.5823 for the base model, 0.7550 after supervised training
+(run `gemma4-sft-v2`, step 733, trained on H200). Each number is 600 episodes: 200 scenarios, 3 episodes each,
+reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced.
 
-- heldout, step 200: 0.5823 to 0.6996
-- novel sites, step 200: 0.5756 to 0.7173
-- heldout, step 150: 0.5823 to 0.7054
-- novel sites, step 150: 0.5756 to 0.7121
+- heldout, supervised: 0.5823 to 0.7550
+- novel sites, supervised: 0.5756 to 0.7427
+- heldout, GRPO from base, step 200: 0.5823 to 0.6996
+- novel sites, GRPO from base, step 200: 0.5756 to 0.7173
+- heldout, GRPO from base, step 150: 0.5823 to 0.7054
+- novel sites, GRPO from base, step 150: 0.5756 to 0.7121
 
 The summaries behind these numbers are in `competition/artifacts/`.
 
@@ -49,9 +53,10 @@ The summaries behind these numbers are in `competition/artifacts/`.
 
 ## Limits
 
-First run only: one training seed, and the score stopped rising after about step 100 of 200. The adapter on Hugging Face
-(`zerocopyeng/gemma-4-26b-a4b-mast-planning-lora`) is private until the final submission, and the general-capability
-check has not been run.
+One training seed for each run. The supervised model hands in a plan that breaks a restriction in 5% of episodes
+(power above a site's limit, or a mast on protected land), which scores 0; the simulator does not flag it. The
+adapter on Hugging Face (`zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-lora`) is private until the final
+submission, the training data is not uploaded yet, and the general-capability check has not been run.
 
 ## Acknowledgment
 
