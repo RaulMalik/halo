@@ -10,6 +10,9 @@ The base is read at the commit the adapter records. `RANPLAN_CHECKPOINT=<name>` 
 (`ranplan/modal_serve.py`). The merge needs no GPU and runs whether or not this machine stays connected.
 
 `--flags` replaces the merge tool's flags. The default folds shard by shard with no model in memory.
+
+`--push <owner>/<repository>` copies the merged checkpoint `<name>` to that Hugging Face model repository, created
+private if it does not exist, for a job outside Modal to load. With `--push` alone nothing is merged again.
 """
 
 import argparse
@@ -20,6 +23,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import modal
+from huggingface_hub import HfApi
 
 from ranplan.modal_secrets import secret_from_env_file
 from ranplan.modal_volumes import (
@@ -98,6 +102,26 @@ def merge(name: str, flags: str) -> dict:
     return {"returncode": run.returncode, "log": "".join(lines)[-8000:], "files": files}
 
 
+@app.function(
+    image=image,
+    secrets=[secret],
+    volumes={CHECKPOINTS_IN_CONTAINER: checkpoints},
+    cpu=8,
+    memory=16384,
+    timeout=3 * 3600,
+)
+def push(name: str, repository: str) -> dict:
+    """Uploads the merged checkpoint `name` to the model repository `repository`, creating it private, and
+    returns whether it is private and the commit it now holds. An existing public repository is refused."""
+    api = HfApi()
+    api.create_repo(repository, repo_type="model", private=True, exist_ok=True)
+    if not api.model_info(repository).private:
+        raise RuntimeError(f"{repository} is public: a checkpoint goes to a private repository until it is released")
+    api.upload_large_folder(repo_id=repository, repo_type="model", folder_path=merged_checkpoint_path(name))
+    info = api.model_info(repository)
+    return {"private": info.private, "commit": info.sha, "files": len(info.siblings)}
+
+
 def upload_adapter(folder: Path, name: str) -> None:
     """Puts the adapter's files on the Volume under `name`, replacing an earlier upload. A folder that lacks one of
     them stops the run before anything is sent."""
@@ -114,6 +138,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--adapter", type=Path, help="Local folder of the saved LoRA checkpoint, to upload.")
     parser.add_argument("--name", required=True, help="Name of the merged checkpoint, which the serve app takes.")
     parser.add_argument("--flags", default=DEFAULT_FLAGS, help="Flags for Halo's merge tool.")
+    parser.add_argument("--push", default="", help="Hugging Face model repository to copy the merged checkpoint to.")
     parser.add_argument("--no-wait", action="store_true", help="Start the merge and return.")
     return parser.parse_args()
 
@@ -121,18 +146,22 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = parse_args()
-    if args.adapter:
-        upload_adapter(args.adapter, args.name)
-    call = modal.Function.from_name(app.name, "merge").spawn(args.name, args.flags)
-    logger.info("started %s on Modal; `modal app logs %s` follows it", call.object_id, app.name)
-    if args.no_wait:
-        return
-    result = call.get()
-    logger.info(result["log"])
-    if result["returncode"] != 0:
-        raise SystemExit(result["returncode"])
-    total = sum(result["files"].values())
-    logger.info("merged checkpoint %s: %d files, %.1f GB", args.name, len(result["files"]), total / 1e9)
+    if args.adapter or not args.push:
+        if args.adapter:
+            upload_adapter(args.adapter, args.name)
+        call = modal.Function.from_name(app.name, "merge").spawn(args.name, args.flags)
+        logger.info("started %s on Modal; `modal app logs %s` follows it", call.object_id, app.name)
+        if args.no_wait:
+            return
+        result = call.get()
+        logger.info(result["log"])
+        if result["returncode"] != 0:
+            raise SystemExit(result["returncode"])
+        total = sum(result["files"].values())
+        logger.info("merged checkpoint %s: %d files, %.1f GB", args.name, len(result["files"]), total / 1e9)
+    if args.push:
+        pushed = modal.Function.from_name(app.name, "push").remote(args.name, args.push)
+        logger.info("pushed %s to %s (private: %s) at %s", args.name, args.push, pushed["private"], pushed["commit"])
 
 
 if __name__ == "__main__":

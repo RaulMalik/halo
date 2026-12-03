@@ -10,6 +10,8 @@
 # BUCKET names the private bucket (<user>/halo-runs by default) and HF the `hf` command.
 # The server stops itself once it has served requests and then seen none for 25 minutes, so the command
 # returns as soon as the trainer job is started. WAIT=1 follows the trainer to its end instead.
+# BASE_MODEL starts the run from another checkpoint of the same family than the recipe's, for example the
+# merged model of the supervised stage in a private repository: both jobs then read HF_TOKEN.
 set -u
 cd "$(dirname "$0")/../.." || exit 1
 HF="${HF:-hf}"
@@ -33,6 +35,10 @@ case "$MODEL_KEY" in
          SERVE="--tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template /outputs/src/gemma4-reasoning-effort.jinja";;
   *) echo "the first argument is qwen or gemma, got $MODEL_KEY"; exit 1;;
 esac
+SECRETS=""
+if [ -n "${BASE_MODEL:-}" ]; then
+  MODEL="$BASE_MODEL"; EXTRA="--model_name_or_path=$BASE_MODEL $EXTRA"; SECRETS="--secrets HF_TOKEN"
+fi
 
 COPYFILE_DISABLE=1 tar czf "$ARCHIVE" --exclude='__pycache__' --exclude='tests' --exclude='.DS_Store' ranplan data/scenarios data/ballerup-free
 for file in "$ARCHIVE" jinja-templates/gemma4/gemma4-reasoning-effort.jinja ranplan/jobs/serve_with_watchdog.sh; do
@@ -40,7 +46,8 @@ for file in "$ARCHIVE" jinja-templates/gemma4/gemma4-reasoning-effort.jinja ranp
 done
 echo "uploaded the package at commit $(git rev-parse --short HEAD)$(git status --short | grep -q . && echo ' plus uncommitted changes')"
 
-SERVER=$($HF jobs run --detach --quiet --name "$RUN-vllm" --flavor "$SFLAVOR" --timeout "$TIMEOUT" --network-group "$GROUP" --network-alias vllm \
+# shellcheck disable=SC2086
+SERVER=$($HF jobs run --detach --quiet --name "$RUN-vllm" --flavor "$SFLAVOR" --timeout "$TIMEOUT" --network-group "$GROUP" --network-alias vllm $SECRETS \
   -e VLLM_SERVER_DEV_MODE=1 -e NCCL_IB_DISABLE=1 -e NCCL_NET=Socket -v "hf://buckets/$BUCKET:/outputs" \
   "$VLLM_IMAGE" -- bash /outputs/src/serve_with_watchdog.sh "$MODEL" $COMMON --weight-transfer-config '{"backend":"nccl"}' $SERVE 2>&1 | tail -1)
 SERVER="${SERVER##*/}"
@@ -55,7 +62,8 @@ done
 [ -n "$ready" ] || { echo "the server did not come up; cancelling it"; $HF jobs cancel "$OWNER/$SERVER" >/dev/null 2>&1; exit 1; }
 
 TRAIN='set -e; tar xzf /outputs/src/ranplan-src.tgz -C /workspace; cd /workspace; torchrun --nproc_per_node=1 ranplan/train.py '"$RECIPE"' --rollout_server_url="http://${HF_NETWORK_GROUP_PREFIX}vllm:8000" --output_dir=/outputs/runs/'"$RUN"' '"$EXTRA"
-TRAINER=$($HF jobs run --detach --quiet --name "$RUN-trainer" --flavor "$TFLAVOR" --timeout "$TIMEOUT" --network-group "$GROUP" \
+# shellcheck disable=SC2086
+TRAINER=$($HF jobs run --detach --quiet --name "$RUN-trainer" --flavor "$TFLAVOR" --timeout "$TIMEOUT" --network-group "$GROUP" $SECRETS \
   -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True -e NCCL_IB_DISABLE=1 -e NCCL_NET=Socket \
   -v "hf://buckets/$BUCKET:/outputs" "$(halo_image "$TFLAVOR")" -- bash -lc "$TRAIN" 2>&1 | tail -1)
 TRAINER="${TRAINER##*/}"
