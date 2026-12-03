@@ -7,9 +7,10 @@ already knows the campus and tries one strong candidate per run.
 A row holds the conversation (`prompt`), the tool schemas (`tools`) and the reasoning level the rollouts are
 rendered at. The search runs under the client's restrictions, so no teacher plan breaks one.
 
-Each scenario gives two rows: the whole episode, and its first call alone. A rollout's first request is rendered
+Each scenario gives two rows: the whole episode, and a first call alone. A rollout's first request is rendered
 differently from the later ones (`ranplan/sft.py`), and the second row is how that first call is trained as the
-planner meets it.
+planner meets it. Its plan is the teacher's best one, so the planner opens with its strongest guess, and the
+runs after it start from there. `--rows first_call` writes only that row, which needs no simulation.
 """
 
 from __future__ import annotations
@@ -27,12 +28,14 @@ from .brief import SYSTEM_PROMPT
 from .campus import DOWNTILT_RANGE_DEG, POWER_RANGE_DBM, Campus, load_campus
 from .scenario import PlannedMast, Scenario
 from .search import Plan, SearchSpace, reference_search
-from .session import OPENAI_TOOLS, SIMULATE_TOOL, SUBMIT_TOOL, PlanningSession
+from .session import OPENAI_TOOLS, SIMULATE_TOOL, SUBMIT_TOOL, PlanningSession, normalise
 
 logger = logging.getLogger(__name__)
 
 AZIMUTH_STEP_DEG = 5
 REASONING_EFFORT = "low"
+EPISODE_ROWS = "episode"
+FIRST_CALL_ROWS = "first_call"
 
 BriefPlan = tuple[PlannedMast, ...]
 
@@ -99,16 +102,28 @@ def tool_call(index: int, tool: str, plan: BriefPlan) -> dict[str, Any]:
     return {"id": f"call_{index}", "type": "function", "function": {"name": tool, "arguments": {"masts": masts}}}
 
 
+def row(scenario: Scenario, messages: list[dict[str, Any]], teacher_score: float) -> dict[str, Any]:
+    return {
+        "prompt": messages,
+        "tools": OPENAI_TOOLS,
+        "reasoning_effort": REASONING_EFFORT,
+        "seed": scenario.seed,
+        "split": scenario.split,
+        "teacher_score": teacher_score,
+    }
+
+
+def opening(brief: str) -> list[dict[str, Any]]:
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": brief}]
+
+
 def teacher_episode(campus: Campus, scenario: Scenario, brief: str) -> dict[str, Any]:
     """The whole-episode row: the brief, the simulated plans with the simulator's own reports, and the best of
     them submitted."""
     rng = np.random.default_rng([scenario.seed, 104729])
     plans = choose_runs(scenario, candidate_plans(campus, scenario), rng)
     session = PlanningSession(scenario, campus=campus)
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": brief},
-    ]
+    messages = opening(brief)
     scores = []
     for index, plan in enumerate(plans, start=1):
         call = tool_call(index, SIMULATE_TOOL, plan)
@@ -122,26 +137,39 @@ def teacher_episode(campus: Campus, scenario: Scenario, brief: str) -> dict[str,
     grade = session.grade()
     if grade.violations:
         raise ValueError(f"teacher plan for scenario {scenario.seed} breaks a restriction: {grade.violations}")
-    return {
-        "prompt": messages,
-        "tools": OPENAI_TOOLS,
-        "reasoning_effort": REASONING_EFFORT,
-        "seed": scenario.seed,
-        "split": scenario.split,
-        "teacher_score": grade.normalised,
-    }
+    return row(scenario, messages, grade.normalised)
 
 
 def first_call_row(episode: dict[str, Any]) -> dict[str, Any]:
-    """The episode cut after its first call: system prompt, brief, first plan."""
-    opening = next(index for index, message in enumerate(episode["prompt"]) if message["role"] == "assistant")
-    return {**episode, "prompt": episode["prompt"][: opening + 1]}
+    """The first call of a whole-episode row, trained alone: system prompt, brief, and a first run of the plan the
+    episode submits, which is its best."""
+    first = next(index for index, message in enumerate(episode["prompt"]) if message["role"] == "assistant")
+    best = episode["prompt"][-1]["tool_calls"][0]["function"]["arguments"]["masts"]
+    call = {"id": "call_1", "type": "function", "function": {"name": SIMULATE_TOOL, "arguments": {"masts": best}}}
+    return {
+        **episode,
+        "prompt": [*episode["prompt"][:first], {"role": "assistant", "content": "", "tool_calls": [call]}],
+    }
 
 
-def _rows_for(line: str) -> list[dict[str, Any]]:
-    row = json.loads(line)
-    scenario = Scenario.from_dict(json.loads(row["scenario"]))
-    episode = teacher_episode(load_campus(scenario.campus), scenario, row["prompt"])
+def best_first_call(campus: Campus, scenario: Scenario, brief: str) -> dict[str, Any]:
+    """The first-call row of a scenario without its episode: a first run of the strongest candidate."""
+    score, plan = candidate_plans(campus, scenario)[0]
+    messages = [
+        *opening(brief),
+        {"role": "assistant", "content": "", "tool_calls": [tool_call(1, SIMULATE_TOOL, plan)]},
+    ]
+    return row(scenario, messages, normalise(scenario, score - scenario.simulation_cost * scenario.simulation_budget))
+
+
+def _rows_for(job: tuple[str, str]) -> list[dict[str, Any]]:
+    rows, line = job
+    scenario_row = json.loads(line)
+    scenario = Scenario.from_dict(json.loads(scenario_row["scenario"]))
+    campus = load_campus(scenario.campus)
+    if rows == FIRST_CALL_ROWS:
+        return [best_first_call(campus, scenario, scenario_row["prompt"])]
+    episode = teacher_episode(campus, scenario, scenario_row["prompt"])
     return [episode, first_call_row(episode)]
 
 
@@ -151,6 +179,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--count", type=int, default=0, help="Rows to convert (0 = all).")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument(
+        "--rows",
+        choices=(EPISODE_ROWS, FIRST_CALL_ROWS),
+        default=EPISODE_ROWS,
+        help="episode: the whole episode and its first-call row. first_call: the first-call row alone.",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -159,10 +193,12 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     scores = []
     with Pool(args.workers) as pool, args.out.open("w") as handle:
-        for rows in pool.imap(_rows_for, lines, chunksize=4):
+        for rows in pool.imap(_rows_for, [(args.rows, line) for line in lines], chunksize=4):
             scores.append(rows[0]["teacher_score"])
-            handle.writelines(json.dumps(row) + "\n" for row in rows)
-    logger.info("wrote %d teacher episodes to %s; mean score %.3f", len(scores), args.out, float(np.mean(scores)))
+            handle.writelines(json.dumps(written) + "\n" for written in rows)
+    logger.info(
+        "wrote rows of %d scenarios to %s; mean teacher score %.3f", len(scores), args.out, float(np.mean(scores))
+    )
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import pytest
 
 from ranplan.brief import render_brief
 from ranplan.campus import load_campus
-from ranplan.expert import candidate_plans, choose_runs, first_call_row, teacher_episode, tidy
+from ranplan.expert import best_first_call, candidate_plans, choose_runs, first_call_row, teacher_episode, tidy
 from ranplan.generate import build_scenario
 from ranplan.scenario import restriction_violations
 from ranplan.search import reference_search
@@ -61,11 +61,21 @@ def test_an_episode_spends_the_budget_and_submits_its_best_run(campus, scenario)
     json.dumps(row)
 
 
-def test_the_first_call_row_stops_at_the_first_plan(campus, scenario):
+def test_the_first_call_row_opens_with_the_plan_the_episode_submits(campus, scenario):
     episode = teacher_episode(campus, scenario, render_brief(campus, scenario))
     row = first_call_row(episode)
     assert [m["role"] for m in row["prompt"]] == ["system", "user", "assistant"]
-    assert row["prompt"][-1] == episode["prompt"][2] and row["tools"] == episode["tools"]
+    assert row["prompt"][:2] == episode["prompt"][:2] and row["tools"] == episode["tools"]
+    first, submitted = row["prompt"][-1]["tool_calls"][0], episode["prompt"][-1]["tool_calls"][0]
+    assert first["function"]["name"] == SIMULATE_TOOL and first["id"] == "call_1"
+    assert first["function"]["arguments"] == submitted["function"]["arguments"]
+
+
+def test_a_first_call_made_without_the_episode_is_the_same_row(campus, scenario):
+    brief = render_brief(campus, scenario)
+    alone = best_first_call(campus, scenario, brief)
+    assert alone["prompt"] == first_call_row(teacher_episode(campus, scenario, brief))["prompt"]
+    assert alone["teacher_score"] > 0.9 and alone["seed"] == scenario.seed
 
 
 def test_the_runs_are_the_strongest_candidates_in_an_order_that_varies(campus, scenario):
