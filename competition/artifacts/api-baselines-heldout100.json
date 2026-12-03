@@ -1,0 +1,29 @@
+{
+  "note": "First 100 heldout scenarios, 1 episode each, through OpenRouter with reasoning_effort low, temperature 1.0, 6 simulator runs, restrictions enforced. An episode cut off by the service's rate limit is left out of its model's score, not counted as zero. The Gemma rows are the mean of 3 episodes per scenario over the same scenarios the API model completed.",
+  "models": {
+    "openai/gpt-6.2-sol": {
+      "episodes": 100,
+      "completed": 86,
+      "rate_limited": 14,
+      "score": 0.8228,
+      "score_stderr": 0.0107,
+      "completion_tokens_per_episode": 595,
+      "same_scenarios": {
+        "google/gemma-4-26B-A4B-it, reasoning off": 0.5802,
+        "gemma4-main-v1 step 200, reasoning off": 0.7021
+      }
+    },
+    "deepseek/deepseek-v4.1-flash-1017": {
+      "episodes": 100,
+      "completed": 100,
+      "rate_limited": 0,
+      "score": 0.7326,
+      "score_stderr": 0.0162,
+      "completion_tokens_per_episode": 10681,
+      "same_scenarios": {
+        "google/gemma-4-26B-A4B-it, reasoning off": 0.5923,
+        "gemma4-main-v1 step 200, reasoning off": 0.7101
+      }
+    }
+  }
+}
