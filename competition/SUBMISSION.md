@@ -15,12 +15,25 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+A new Halo environment, `mast_planning` (`ranplan/halo_env.py`), teaches a model to plan 5G masts on a ray-traced
+university campus. The model reads a planning brief, tests layouts with a `simulate` tool (six runs) and hands one
+in with `submit`. The reward is the demand satisfied under a validated link budget, placed between a random plan
+(0) and a reference optimiser (1), and a plan that breaks a client restriction scores 0. Gemma 4 26B-A4B is trained
+on it with Halo's async GRPO and LoRA, with reasoning off. Scenario generation, classical baselines, the eval
+command and the launchers are in `ranplan/`.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Normalised plan score on 200 held-out scenarios: 0.5823 for the base model, 0.6996 after training (step 200 of
+200, trained on H200). Each number is 600 episodes: 200 scenarios, 3 episodes each, reasoning off, temperature 1.0,
+top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced.
+
+- heldout, step 200: 0.5823 to 0.6996
+- novel sites, step 200: 0.5756 to 0.7173
+- heldout, step 150: 0.5823 to 0.7054
+- novel sites, step 150: 0.5756 to 0.7121
+
+The summaries behind these numbers are in `competition/artifacts/`.
 
 ## How to reproduce
 
@@ -36,7 +49,8 @@ count, model, sequence length, batch size, seed, repeats. Then one line per meas
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+First run only: one training seed, and the score stopped rising after about step 100 of 200. The trained model is
+not yet on Hugging Face, and the general-capability check has not been run.
 
 ## Acknowledgment
 
