@@ -92,6 +92,8 @@ enforced. The spread is one standard error.
 
 The novel-site split offers only sites the model never saw in training, and the gain holds there.
 
+<!-- figure: runs -->
+
 Classical search on the same held-out scenarios, by the number of simulator runs:
 
 | Method | 6 runs | 60 runs | 600 runs |
@@ -107,6 +109,10 @@ API models on the first 100 held-out scenarios, one episode each, through OpenRo
 | `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 595 |
 | Gemma 4 after both stages (3 episodes per scenario) | 0.818 ± 0.008 | 591 |
 | `deepseek/deepseek-v4.1-flash` with reasoning | 0.733 ± 0.016 | 10,681 |
+
+### One scenario, run by run
+
+<!-- figure: replay -->
 
 ### What each stage taught
 

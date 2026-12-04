@@ -271,6 +271,8 @@ function draw() {
   PANELS.forEach((panel) => drawPlanner(panel, scenario));
   drawReference(scenario);
   drawFacts(scenario);
+  // Inside the writeup's frame, tell the page how tall this one is.
+  if (window.parent !== window) window.parent.postMessage({ replayHeight: document.documentElement.scrollHeight }, "*");
 }
 
 function stop() {
