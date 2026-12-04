@@ -6,10 +6,13 @@ HTML comment is left out.
 """
 
 import json
+import logging
 import re
 from pathlib import Path
 
 from markdown_it import MarkdownIt
+
+logger = logging.getLogger(__name__)
 
 PAGE = Path(__file__).resolve().parent
 COMPETITION = PAGE.parent
@@ -82,6 +85,7 @@ def body() -> tuple[str, str]:
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     title, content = body()
     page = (PAGE / "template.html").read_text()
     for mark, value in (
@@ -93,7 +97,7 @@ def main() -> None:
             raise SystemExit(f"template.html must hold {mark} once")
         page = page.replace(mark, value)
     (PAGE / "index.html").write_text(page)
-    print(f"wrote {PAGE / 'index.html'}: {len(page):,} bytes")
+    logger.info("wrote %s: %d bytes", PAGE / "index.html", len(page))
 
 
 if __name__ == "__main__":
