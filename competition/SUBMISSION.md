@@ -71,7 +71,15 @@ One training seed for each run; the second route is the only repeat and differs 
 restriction experiment has one run per arm. Over 1,200 eval episodes each, 13 plans break a restriction with the
 scenario's record as the check, 22 with White Circle and 31 with no check, from 61 before. Twenty-four steps did
 not separate the White Circle arm from the other two. The reported model still breaks a restriction in 5 of the
-3,600 episodes of its three seeded evals. A greedy search with 60
-simulator runs scores 0.908, above the model. There is no post on X. On the general check (`ranplan/general_check.py`) the reported model matches
-base with thinking off. With thinking on, both often reason to the 2,048-token cap and return no answer; the
-counts are in the manifest's `limitations`.
+3,600 episodes of its three seeded evals. A greedy search with 60 simulator runs scores 0.908, above the model.
+There is no post on X. On the general check (`ranplan/general_check.py`) the reported model matches base with
+thinking off. With thinking on, both often reason to the 2,048-token cap and return no answer; the counts are in
+the manifest's `limitations`.
+
+## Acknowledgment
+
+<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
+
+- Rules read and accepted by: @RaulMalik, 2026-12-01
+- I work alone. The commits authored as `volluto` are mine too: Claude Code made them on my laptop, under its
+  local account name.
