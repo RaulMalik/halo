@@ -1,0 +1,75 @@
+import json
+
+from ranplan.session_logs import IMAGE_NOTE, PRIVATE_TOOL_NOTE, Redactor, export_session, kept_record
+
+SECRET = "k3y-value-0123456789"
+
+
+def test_secrets_tokens_and_addresses_are_replaced_and_code_is_left_alone():
+    redactor = Redactor({"MISTRAL_API_KEY": SECRET, "SHORT": "abc"})
+    text = (
+        f"export KEY={SECRET}; token hf_{'a' * 34}; https://x.test/unlock?code=ABCDEFGH1234&next=1 "
+        "mail someone@whitecircle.com or noreply@anthropic.com or anna@example.com\n@app.function\n@pytest.fixture abc"
+    )
+    cleaned = redactor.text(text)
+    assert SECRET not in cleaned and "hf_aaaa" not in cleaned and "ABCDEFGH1234" not in cleaned
+    assert "[REDACTED MISTRAL_API_KEY]" in cleaned and "?code=[REDACTED]&next=1" in cleaned
+    assert "someone@whitecircle.com" not in cleaned and "[e-mail address removed]" in cleaned
+    assert "noreply@anthropic.com" in cleaned and "anna@example.com" in cleaned
+    assert "\n@app.function\n@pytest.fixture abc" in cleaned
+    assert redactor.counts[".env MISTRAL_API_KEY"] == 1 and redactor.counts["e-mail address"] == 1
+
+
+def test_a_harness_record_is_dropped_and_a_message_keeps_only_its_conversation():
+    assert kept_record({"type": "api-request", "params": {"x": 1}}, set()) is None
+    record = {
+        "type": "assistant",
+        "uuid": "u1",
+        "accountUuid": "private",
+        "toolUseResult": {"stdout": "copy"},
+        "message": {
+            "role": "assistant",
+            "model": "claude-fable-5-2",
+            "usage": {"input_tokens": 1},
+            "content": [
+                {"type": "thinking", "thinking": "plan", "signature": "sig"},
+                {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}, "caller": {}},
+            ],
+        },
+    }
+    kept = kept_record(record, set())
+    assert kept == {
+        "type": "assistant",
+        "uuid": "u1",
+        "message": {
+            "role": "assistant",
+            "model": "claude-fable-5-2",
+            "content": [
+                {"type": "thinking", "thinking": "plan"},
+                {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls"}},
+            ],
+        },
+    }
+
+
+def test_browser_calls_their_results_and_images_are_removed(tmp_path):
+    browse = {"type": "tool_use", "id": "b1", "name": "mcp__claude-in-chrome__get_page_text", "input": {"tabId": 7}}
+    records = [
+        {"type": "assistant", "message": {"role": "assistant", "content": [browse]}},
+        {"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "b1", "content": [{"type": "text", "text": "the inbox"}]},
+            {"type": "tool_result", "tool_use_id": "r1", "content": [
+                {"type": "text", "text": "a file"}, {"type": "image", "source": {"data": "AAAA"}}]},
+            {"type": "image", "source": {"data": "BBBB"}},
+        ]}},
+        {"type": "file-history-snapshot", "snapshot": {"the inbox": 1}},
+    ]  # fmt: skip
+    source, target = tmp_path / "session.jsonl", tmp_path / "out.jsonl"
+    source.write_text("\n".join(json.dumps(record) for record in records) + "\n")
+    assert export_session(source, target, Redactor({})) == 2
+    written = target.read_text()
+    assert "the inbox" not in written and "AAAA" not in written and "BBBB" not in written and "tabId" not in written
+    call, results = [json.loads(line)["message"]["content"] for line in written.splitlines()]
+    assert call[0]["input"] == PRIVATE_TOOL_NOTE and results[0]["content"] == PRIVATE_TOOL_NOTE
+    assert results[1]["content"] == [{"type": "text", "text": "a file"}, {"type": "text", "text": IMAGE_NOTE}]
+    assert results[2] == {"type": "text", "text": IMAGE_NOTE}
