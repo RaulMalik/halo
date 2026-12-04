@@ -7,7 +7,8 @@ pytest.importorskip("torch", reason="the Halo adapter needs the Halo image's dep
 
 from halo.environments.registry import build_environment  # noqa: E402
 from ranplan.brief import SYSTEM_PROMPT, render_brief  # noqa: E402
-from ranplan.halo_env import ENVIRONMENT_TYPE, GRADE_KEY, SCENARIO_FIELD  # noqa: E402
+from ranplan.halo_env import ENVIRONMENT_TYPE, GRADE_KEY, SCENARIO_FIELD, WHITECIRCLE_KEY  # noqa: E402
+from ranplan.whitecircle_check import RestrictionCheck  # noqa: E402
 
 
 def _environment(**env_config):
@@ -117,3 +118,41 @@ def test_a_row_without_a_scenario_is_refused(campus, scenario):
     env = _environment()
     with pytest.raises(ValueError, match="context_fields"):
         env.reset([render_brief(campus, scenario)], [{}])
+
+
+@pytest.mark.parametrize(("verdict", "paid"), [(True, False), (False, True), (None, True)])
+def test_whitecircle_grades_a_flagged_plan_zero_and_pays_any_other(campus, scenario, monkeypatch, verdict, paid):
+    samples = []
+    monkeypatch.setattr(RestrictionCheck, "flagged", lambda self, sample: samples.append(sample) or verdict)
+    env = _environment(restrictions="whitecircle", whitecircle={"environment_id": "env", "policies": ["land"]})
+    ids, _ = _start(env, campus, scenario)
+    plan = _protected_plan(scenario)
+    step = _call(env, ids, "submit", plan)
+    (sample,) = samples
+    assert [mast["site"] for mast in json.loads(sample.final_answer)] == [plan[0]["site"]]
+    assert step.trajectory.total_reward == (pytest.approx(step.info[GRADE_KEY]["normalised"]) if paid else 0.0)
+    assert step.info[WHITECIRCLE_KEY] is verdict
+    metrics = env.rollout_metrics(step.trajectory)
+    assert metrics["outcome/whitecircle_flagged"] == float(verdict is True)
+    assert metrics["outcome/whitecircle_unscored"] == float(verdict is None)
+    assert metrics["outcome/restriction_violated"] == 1.0
+
+
+def test_an_episode_without_a_submission_asks_white_circle_nothing(campus, scenario, monkeypatch):
+    monkeypatch.setattr(RestrictionCheck, "flagged", lambda self, sample: pytest.fail("nothing was submitted"))
+    env = _environment(restrictions="whitecircle", whitecircle={"environment_id": "env", "policies": ["land"]})
+    ids, _ = _start(env, campus, scenario)
+    step = env.step(ids, ["I have no plan."], [{}])[0]
+    assert step.done and WHITECIRCLE_KEY not in step.info
+
+
+@pytest.mark.parametrize(
+    "env_config",
+    [
+        {"restrictions": "whitecircle"},
+        {"restrictions": "enforce", "whitecircle": {"environment_id": "e", "policies": ["p"]}},
+    ],
+)
+def test_the_whitecircle_settings_and_the_mode_come_together(env_config):
+    with pytest.raises(ValueError, match="restrictions: whitecircle"):
+        _environment(**env_config)

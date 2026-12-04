@@ -48,6 +48,8 @@ ENGINE_TAG = "vllm-0.32.0-1.3.0"
 ENGINE_IMAGE = f"public.ecr.aws/whitecircle/halo:{ENGINE_TAG}"
 WORKSPACE = "/workspace"
 RECIPE = "ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml"
+# Halo's optional `whitecircle` extra, at the range its pyproject pins.
+WHITECIRCLE_SDK = "whitecircle>=0.1.0,<0.2.0"
 CHAT_TEMPLATE = "jinja-templates/gemma4/gemma4-reasoning-effort.jinja"
 RUNS_FOLDER = "runs"
 GPU_VARIABLE = "RANPLAN_GPU"
@@ -113,12 +115,14 @@ image = (
     modal.Image.from_registry(HALO_IMAGE)
     .entrypoint([])
     .env({"PYTHONPATH": WORKSPACE, "HF_HOME": WEIGHTS_IN_CONTAINER})
+    .pip_install(WHITECIRCLE_SDK)
     .add_local_dir(REPO_ROOT / "ranplan", f"{WORKSPACE}/ranplan", ignore=["**/__pycache__", "tests"])
     .add_local_dir(REPO_ROOT / "data" / "scenarios", f"{WORKSPACE}/data/scenarios")
     .add_local_dir(REPO_ROOT / "data" / "ballerup-free", f"{WORKSPACE}/data/ballerup-free")
     .add_local_dir(REPO_ROOT / "jinja-templates" / "gemma4", f"{WORKSPACE}/jinja-templates/gemma4")
 )
-secret = secret_from_env_file(("HF_TOKEN",))
+# The White Circle key is read only by a recipe whose environment asks White Circle about the submitted plan.
+secret = secret_from_env_file(("HF_TOKEN", "WHITECIRCLE_API_KEY"))
 weights = modal.Volume.from_name(WEIGHTS_VOLUME, create_if_missing=True, version=2)
 checkpoints = modal.Volume.from_name(CHECKPOINTS_VOLUME, create_if_missing=True, version=2)
 
@@ -186,9 +190,9 @@ def engine_command(model: str) -> list[str]:
     return [f"{ENGINE_VENV}/bin/python3", f"{ENGINE_ROOT}/usr/local/bin/vllm", "serve", model, *ENGINE_FLAGS]
 
 
-def trainer_command(run: Path, model: str, flags: str) -> list[str]:
+def trainer_command(run: Path, model: str, flags: str, recipe: str = RECIPE) -> list[str]:
     return [
-        "torchrun", "--nproc_per_node=1", "ranplan/train.py", RECIPE,
+        "torchrun", "--nproc_per_node=1", "ranplan/train.py", recipe,
         f"--rollout_server_url=http://localhost:{PORT}",
         f"--output_dir={run}",
         *([f"--model_name_or_path={model}"] if model else []),
@@ -220,7 +224,7 @@ def wait_for_server(server: subprocess.Popen, log: Path) -> None:
     memory=131072,
     timeout=24 * 3600,
 )
-def train(name: str, base: str, flags: str) -> dict:
+def train(name: str, base: str, flags: str, recipe: str = RECIPE) -> dict:
     """Starts the server from the unpacked engine, runs the trainer against it into the Volume's `runs/<name>`,
     and returns the trainer's exit code with the ends of both logs."""
     run = Path(CHECKPOINTS_IN_CONTAINER) / RUNS_FOLDER / name
@@ -231,14 +235,14 @@ def train(name: str, base: str, flags: str) -> dict:
     engine_log = run.with_name(f"{name}.engine.log")
     lines = []
     with engine_log.open("w") as log:
-        served = model or yaml.safe_load((Path(WORKSPACE) / RECIPE).read_text())["model_name_or_path"]
+        served = model or yaml.safe_load((Path(WORKSPACE) / recipe).read_text())["model_name_or_path"]
         server = subprocess.Popen(
             engine_command(served), env=engine_environment(settings), cwd=WORKSPACE, stdout=log, stderr=log
         )
         try:
             wait_for_server(server, engine_log)
             trainer_env = {**os.environ, **SYNC_ENVIRONMENT, "CUDA_VISIBLE_DEVICES": "1"}
-            command = trainer_command(run, model, flags)
+            command = trainer_command(run, model, flags, recipe)
             with subprocess.Popen(
                 command, cwd=WORKSPACE, env=trainer_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
             ) as job:
@@ -258,6 +262,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pack", action="store_true", help="Copy the engine image's packages to the Volume.")
     parser.add_argument("--name", default="", help="Name of the run.")
     parser.add_argument("--base", default="", help="Merged checkpoint on the Volume to start from.")
+    parser.add_argument("--recipe", default=RECIPE, help="The run's config, a path in the repository.")
     parser.add_argument("--flags", default="", help="Overrides for the recipe, as --key=value.")
     parser.add_argument("--no-wait", action="store_true", help="Start the run and return.")
     return parser.parse_args()
@@ -273,7 +278,7 @@ def main() -> None:
         )
     if not args.name:
         return
-    call = modal.Function.from_name(app.name, "train").spawn(args.name, args.base, args.flags)
+    call = modal.Function.from_name(app.name, "train").spawn(args.name, args.base, args.flags, args.recipe)
     logger.info("started %s on Modal; `modal app logs %s` follows it", call.object_id, app.name)
     if args.no_wait:
         return

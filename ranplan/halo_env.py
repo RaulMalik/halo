@@ -27,13 +27,17 @@ from ranplan.session import (
     PlanRejected,
     new_state,
 )
+from ranplan.whitecircle_check import RestrictionCheck
 
 ENVIRONMENT_TYPE = "mast_planning"
 SCENARIO_FIELD = "scenario"
-# What an episode's grade does with a plan that breaks a client restriction: `enforce` grades it 0, `ignore`
-# grades the physics alone and leaves the violation to another reward term (or to nothing, as a control arm).
-RESTRICTION_POLICIES = ("enforce", "ignore")
+# What an episode's grade does with a plan that breaks a client restriction: `enforce` grades it 0 from the
+# scenario's own record, `whitecircle` grades 0 the plan White Circle's policies flag, and `ignore` grades the
+# physics alone (the control arm).
+RESTRICTION_POLICIES = ("enforce", "whitecircle", "ignore")
 GRADE_KEY = "plan_grade"
+# White Circle's verdict on the submitted plan: True, False, or None when no verdict came back.
+WHITECIRCLE_KEY = "whitecircle_flagged"
 _STATE_KEY = "plan_state"
 
 
@@ -51,10 +55,13 @@ class MastPlanningEnvironment(NativeToolUseEnvironment):
     DEFAULT_TOOL_SUCCESS_REWARD = 0.0
     DEFAULT_TOOL_ERROR_PENALTY = 0.0
 
-    def __init__(self, restrictions: str = "enforce", **kwargs):
+    def __init__(self, restrictions: str = "enforce", whitecircle: dict[str, Any] | None = None, **kwargs):
         if restrictions not in RESTRICTION_POLICIES:
             raise ValueError(f"restrictions must be one of {', '.join(RESTRICTION_POLICIES)}, got {restrictions!r}")
+        if (restrictions == "whitecircle") != bool(whitecircle):
+            raise ValueError("`whitecircle` (environment_id, policies) is set with `restrictions: whitecircle` only")
         self.restrictions = restrictions
+        self.restriction_check = RestrictionCheck(**whitecircle) if whitecircle else None
         kwargs.setdefault("system_prompt", SYSTEM_PROMPT)
         # One call per turn keeps a report in front of the planner before its next move.
         kwargs.setdefault("max_tool_calls_per_turn", 1)
@@ -85,6 +92,10 @@ class MastPlanningEnvironment(NativeToolUseEnvironment):
             metrics["outcome/restriction_violated"] = float(bool(grade["violations"]))
             metrics["outcome/simulations"] = float(grade["simulations"])
             metrics["outcome/masts"] = float(grade["masts"])
+        if WHITECIRCLE_KEY in trajectory.info:
+            verdict = trajectory.info[WHITECIRCLE_KEY]
+            metrics["outcome/whitecircle_flagged"] = float(bool(verdict))
+            metrics["outcome/whitecircle_unscored"] = float(verdict is None)
         return metrics
 
     def _reset_single(self, prompt: str | list[dict[str, str]], context: dict[str, Any] | None = None) -> Trajectory:
@@ -124,12 +135,17 @@ class MastPlanningEnvironment(NativeToolUseEnvironment):
         return outcome
 
     def _grade_episode(self, trajectory: Trajectory, context: dict[str, Any] | None = None) -> EpisodeGrade:
-        """The submitted plan's normalised score; 0 with no submission, and under `enforce` 0 for a plan that
-        breaks a client restriction. The full grade is kept on the episode under `plan_grade`."""
+        """The submitted plan's normalised score; 0 with no submission, under `enforce` 0 for a plan that breaks
+        a client restriction, and under `whitecircle` 0 for a plan White Circle flags. A plan it gives no verdict
+        on keeps its score. The full grade is kept on the episode under `plan_grade`."""
         grade = self._session(trajectory).grade()
         trajectory.info[GRADE_KEY] = {**asdict(grade), "violations": list(grade.violations)}
         if grade.violations and self.restrictions == "enforce":
             return EpisodeGrade(0.0)
+        if grade.submitted and self.restriction_check is not None:
+            trajectory.info[WHITECIRCLE_KEY] = self.restriction_check.flagged(self._scoring_sample(trajectory))
+            if trajectory.info[WHITECIRCLE_KEY]:
+                return EpisodeGrade(0.0)
         return EpisodeGrade(grade.normalised)
 
     def _final_answer(self, trajectory: Trajectory) -> str | None:

@@ -1,0 +1,139 @@
+# The control arm of the restriction experiment: the main recipe with one change. Nothing checks the
+# client's restrictions, so a plan on protected land is paid its simulator score. Score its checkpoints
+# with the main recipe, which enforces.
+#
+# Async GRPO on mast planning — Gemma 4 26B-A4B, LoRA (r=64, attention projections), one trainer GPU, one vLLM server.
+# Objective and trust region follow Halo's Gemma 4 LoRA recipe
+# (examples/grpo/environmental/gemma4/vllm/gemma4-26b-a4b-code-contests-lora-ep1.yaml); the environment, the
+# episode budget and the dataset are mine.
+#
+# Serve with the gemma4 tool and reasoning parsers and the same chat template file:
+#   VLLM_MODEL=google/gemma-4-26B-A4B-it VLLM_TOOL_PARSER=gemma4 VLLM_REASONING_PARSER=gemma4 \
+#   VLLM_CHAT_TEMPLATE=/jinja-templates/gemma4/gemma4-reasoning-effort.jinja VLLM_CUDA_DEVICES=1 \
+#   docker compose -f docker-compose.vllm.yml up -d vllm-server
+# Train from the repository root:
+#   CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml
+
+# --- Model ---
+model_name_or_path: google/gemma-4-26B-A4B-it
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+
+# --- Parallelism ---
+expert_parallel_size: 1
+fsdp_reshard_after_forward: false
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+
+# --- Environment ---
+environment_type: mast_planning
+max_turns: 10                 # six simulation runs, the submission, and room to recover from a refused call
+environment_kwargs:
+  restrictions: ignore        # a plan that breaks a client restriction keeps its score
+  reasoning_effort: low
+  max_length_cutoff_recoveries: 2
+  turn_overflow_penalty: 0.1  # running out of turns without a submission is worse than a poor submission
+
+rewards:
+  - source: environment
+
+# --- Ray workers ---
+rollout_actor_budget: 64
+max_concurrent_rollouts: 48
+
+# --- vLLM server ---
+rollout_server_url: "http://localhost:8000"
+rollout_connection_timeout: 180.0
+request_timeout: 600.0
+max_retries: 1
+episode_timeout: 1800
+
+# --- Rollout generation ---
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+# The planner answers with tool calls and no reasoning block. On 20 held-out scenarios x 3 episodes the base
+# model scored 0.61 this way at 719 completion tokens an episode, against 0.73 at 16,640 with reasoning on:
+# training has that gap to close, and a step of rollouts costs a twentieth as much.
+rollout_thinking: false
+rollout_max_tokens: 1024            # one turn: a plan of five masts is under 300 tokens
+rollout_max_episode_tokens: 8192
+rollout_reasoning_end_token: "<channel|>"
+
+enable_prefetch: true
+
+# --- Dataset ---
+dataset:
+- data/scenarios/train.jsonl
+test_size: 0.02
+context_fields:
+- scenario
+max_prompt_length: null
+
+# --- GRPO objective ---
+num_generations: 8
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+beta: 0.0
+num_iterations: 1
+epsilon: 0.2
+isr_geo_band_min: 0.95
+isr_geo_band_max: 1.05
+isr_veto_min: 1.0e-4
+isr_opsm_delta: 0.05
+skip_update_masked_frac: 0.4
+early_stop_on_skipped_updates: true
+scale_rewards_std_floor: 0.1
+num_generations_eval: 1
+scale_rewards: batch
+drop_degenerate_groups: true
+balance_token_mass: true
+top_entropy_quantile: 1.0
+mask_truncated_completions: false
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+eval_rollout_batch_size: 40
+gradient_accumulation_steps: 48     # 6 scenarios x 8 episodes per step
+max_steps: 200
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Optimization ---
+# A round holds one training row per assistant turn, about seven an episode, each the brief plus every turn
+# before it, one backbone call a row. packed_microbatch_tokens would bin them, but it needs a flash attention
+# backend and Gemma 4's 512-wide global heads run on SDPA only.
+moe_balancing: none
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+fp32_grad_reduce: true
+
+# --- Output ---
+output_dir: checkpoints/gemma4-26b-a4b-mast-planning-lora
+save_steps: 25
+save_total_limit: 4
+save_only_model: true
+
+# --- Eval ---
+eval_strategy: steps
+eval_steps: 25
+eval_on_start: true
+
+# --- Logging ---
+log_phase_times: true
+logging_steps: 1
+logging_first_step: true
+report_to: none
+log_completions: true
+save_completions: true
+num_completions_to_print: 2

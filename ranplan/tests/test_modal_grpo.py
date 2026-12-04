@@ -55,6 +55,7 @@ def test_the_trainer_meets_the_server_on_localhost_and_starts_from_the_base_it_s
     assert "--model_name_or_path=/mnt/checkpoints/merged/base" in command
     assert command[-2:] == ["--max_steps=24", "--learning_rate=1e-5"]
     assert not any(part.startswith("--model_name_or_path") for part in modal_grpo.trainer_command(run, "", ""))
+    assert modal_grpo.trainer_command(run, "", "", "ranplan/configs/other.yaml")[3] == "ranplan/configs/other.yaml"
 
 
 def test_unpacking_builds_a_venv_whose_site_packages_are_the_engines(tmp_path, monkeypatch):
