@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six simulator runs on the Ballerup campus</title>
+<style>
+  :root {
+    --bg: #000; --surface: #0a0a0a; --building: #151515; --line: #222; --heading: #efefef; --text: #fff;
+    --body: #c6c9cd; --secondary: #7e8186; --tertiary: #6f6f74; --danger: #ff73c9; --data: #73bbff;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--body); font: 400 16px/1.5 var(--sans);
+         -webkit-font-smoothing: antialiased; }
+  main { max-width: 1200px; margin: 0 auto; padding: 40px 32px 48px; }
+  h1 { font: 400 40px/1.1 var(--serif); letter-spacing: -0.02em; color: var(--heading); margin: 0 0 10px;
+       text-wrap: balance; }
+  h2 { font: 400 22px/1.2 var(--serif); letter-spacing: -0.01em; color: var(--heading); margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
+  .lede { color: var(--secondary); max-width: 760px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 28px 0 20px;
+              padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .group > span { color: var(--secondary); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: var(--body); background: var(--surface); border: 1px solid var(--line);
+           border-radius: 7px; padding: 5px 11px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  button:hover { border-color: var(--tertiary); }
+  button[aria-pressed="true"] { color: #000; background: var(--text); border-color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--data); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 28px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 32px; } }
+  .panel header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+                  margin-bottom: 8px; }
+  .panel header span { color: var(--secondary); font-variant-numeric: tabular-nums; text-align: right; }
+  .panel header span.broken { color: var(--danger); }
+  svg { display: block; width: 100%; height: auto; }
+  .map { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+  .map text { font: 400 13px var(--sans); fill: var(--text); paint-order: stroke; stroke: var(--surface);
+              stroke-width: 4px; stroke-linejoin: round; }
+  .map text.quiet { fill: var(--tertiary); font-size: 11px; }
+  .map text.wrong { fill: var(--danger); }
+  .runs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px; }
+  .runs div { border: 1px solid var(--line); border-radius: 7px; padding: 4px 0 5px; text-align: center;
+              font-variant-numeric: tabular-nums; color: var(--secondary); font-size: 14px; }
+  .runs div b { display: block; font-weight: 400; font-size: 11px; color: var(--tertiary); }
+  .runs div.now { border-color: var(--text); color: var(--text); }
+  .runs div.none { visibility: hidden; }
+  .facts { display: grid; gap: 14px; align-content: start; }
+  .facts dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+  .facts dt { color: var(--secondary); }
+  .facts dd { margin: 0; color: var(--body); font-variant-numeric: tabular-nums; }
+  .key { display: grid; grid-template-columns: 28px 1fr; gap: 6px 10px; align-items: center;
+         color: var(--secondary); font-size: 14px; }
+  .key svg { width: 28px; height: 18px; }
+  .chart text { font: 400 12px var(--sans); fill: var(--secondary); }
+  .notes { margin-top: 28px; color: var(--secondary); font-size: 14px; max-width: 900px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Six simulator runs, then one plan</h1>
+  <p class="lede">Each scenario is a planning brief for the DTU Ballerup campus. The planner may test six
+    layouts in the ray-tracing simulator and must hand one in. These are the first episodes of the eval,
+    replayed run by run.</p>
+
+  <div class="controls">
+    <div class="group" id="scenario-control"><span id="scenario-name"></span>
+      <button id="previous" aria-label="Previous scenario">←</button>
+      <button id="next" aria-label="Next scenario">→</button></div>
+    <div class="group" id="steps"></div>
+    <div class="group"><button id="play" aria-pressed="false">Play</button></div>
+  </div>
+
+  <div class="grid">
+    <section class="panel" id="base"></section>
+    <section class="panel" id="trained"></section>
+    <section class="panel" id="reference"></section>
+    <section class="facts" id="facts"></section>
+  </div>
+
+  <p class="notes" id="notes"></p>
+</main>
+
+<script src="replay-data.js"></script>
+<script>
+"use strict";
+const SVG = "http://www.w3.org/2000/svg";
+const PANELS = [
+  { id: "base", key: "base", title: "Base Gemma 4" },
+  { id: "trained", key: "trained", title: "Gemma 4 after training" },
+];
+const VIEW = { x0: -60, y0: -60, width: 640, height: 360 };   // metres, the campus's own frame
+const GRID_M = 20;
+const STEP_NAMES = ["Run 1", "Run 2", "Run 3", "Run 4", "Run 5", "Run 6", "Submitted"];
+const SUBMITTED = 6;
+
+const state = { scenario: 0, step: 0, timer: null };
+const data = window.REPLAY;
+
+function svg(name, attributes = {}, text) {
+  const node = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function html(name, className, text) {
+  const node = document.createElement(name);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+const px = (x) => x - VIEW.x0;
+const py = (y) => VIEW.height + VIEW.y0 - y;
+
+// The plan a planner shows at a step: its run of that number, else its last run, or what it submitted.
+function shown(planner, step) {
+  if (step === SUBMITTED) return planner.submitted;
+  return planner.runs[Math.min(step, planner.runs.length - 1)] || null;
+}
+
+function drawMap(scenario, plan) {
+  const root = svg("svg", { viewBox: `0 0 ${VIEW.width} ${VIEW.height}`, class: "map", role: "img" });
+  const points = data.campus.points;
+  const heaviest = Math.max(...scenario.demand);
+  points.forEach(([x, y, inside]) => {
+    if (inside) root.append(svg("rect", { x: px(x) - GRID_M / 2, y: py(y) - GRID_M / 2, width: GRID_M,
+                                          height: GRID_M, fill: "var(--building)" }));
+  });
+  points.forEach(([x, y], index) => {
+    const share = scenario.demand[index] / heaviest;
+    if (share === 0) return;
+    const side = 17 * Math.sqrt(share);
+    const fulfilled = plan ? plan.fulfilled[index] / 100 : 0;
+    root.append(svg("rect", { x: px(x) - side / 2, y: py(y) - side / 2, width: side, height: side, rx: 2,
+                              fill: "var(--data)", "fill-opacity": (0.07 + 0.93 * fulfilled).toFixed(3) }));
+  });
+
+  const built = new Map((plan ? plan.masts : []).map((mast) => [mast.label, mast]));
+  const wrong = new Set((plan ? plan.violations : []).map((line) => line.split(" ")[0]));
+  for (const [label, site] of Object.entries(scenario.sites)) {
+    const [x, y] = data.campus.sites[site];
+    if (built.has(label)) continue;
+    if (scenario.forbidden.includes(label)) {
+      root.append(svg("path", { d: `M${px(x) - 4},${py(y) - 4}l8,8m0,-8l-8,8`, stroke: "var(--tertiary)",
+                                "stroke-width": 1.4, fill: "none" }));
+    } else {
+      root.append(svg("circle", { cx: px(x), cy: py(y), r: 3.5, fill: "none", stroke: "var(--tertiary)",
+                                  "stroke-width": 1.2 }));
+    }
+  }
+  for (const mast of built.values()) {
+    const [x, y] = data.campus.sites[mast.site];
+    const colour = wrong.has(mast.label) ? "var(--danger)" : "var(--text)";
+    const reach = 45 + (mast.power_dbm - 30) / 16 * 85;
+    const half = data.campus.beamwidth_deg / 2;
+    const edge = (degrees) => {
+      const angle = (mast.azimuth_deg + degrees) * Math.PI / 180;
+      return `${px(x + reach * Math.cos(angle))},${py(y + reach * Math.sin(angle))}`;
+    };
+    root.append(svg("path", { d: `M${px(x)},${py(y)}L${edge(half)}A${reach},${reach} 0 0 1 ${edge(-half)}Z`,
+                              fill: colour, "fill-opacity": 0.1, stroke: colour, "stroke-opacity": 0.55,
+                              "stroke-width": 1, "stroke-linejoin": "round" }));
+    root.append(svg("circle", { cx: px(x), cy: py(y), r: 4.5, fill: colour }));
+    // The label sits behind the mast, away from its beam.
+    const back = (mast.azimuth_deg + 180) * Math.PI / 180;
+    const lx = px(x + 16 * Math.cos(back)), ly = py(y + 16 * Math.sin(back)) + 4;
+    const anchor = Math.cos(back) > 0.3 ? "start" : Math.cos(back) < -0.3 ? "end" : "middle";
+    const limit = scenario.power_limits[mast.label];
+    const text = `${mast.label} · ${Math.round(mast.power_dbm)} dBm` + (limit ? `, limit ${limit}` : "");
+    // Keep the whole label on the map: an estimate of its width is enough to clamp it.
+    const width = 6.6 * text.length, room = { start: [6, VIEW.width - width - 6], end: [width + 6, VIEW.width - 6],
+                                             middle: [width / 2 + 6, VIEW.width - width / 2 - 6] }[anchor];
+    root.append(svg("text", { x: Math.min(Math.max(lx, room[0]), room[1]), y: Math.min(Math.max(ly, 16), VIEW.height - 8),
+                              "text-anchor": anchor, class: wrong.has(mast.label) ? "wrong" : "" }, text));
+  }
+  return root;
+}
+
+function drawPlanner(panel, scenario) {
+  const planner = scenario.planners[panel.key];
+  const plan = shown(planner, state.step);
+  const section = document.getElementById(panel.id);
+  const header = html("header");
+  header.append(html("h2", "", panel.title));
+  const broke = planner.submitted && planner.submitted.violations.length > 0;
+  const verdict = !planner.submitted ? "handed in no plan · reward 0"
+    : broke ? `breaks a restriction · reward 0`
+    : `reward ${planner.reward.toFixed(2)}`;
+  header.append(html("span", broke ? "broken" : "", verdict));
+  const runs = html("div", "runs");
+  STEP_NAMES.forEach((name, step) => {
+    const entry = step === SUBMITTED ? planner.submitted : planner.runs[step];
+    const cell = html("div", entry ? (step === state.step ? "now" : "") : "none");
+    cell.append(html("b", "", name), entry ? entry.score.toFixed(1) : "–");
+    runs.append(cell);
+  });
+  section.replaceChildren(header, drawMap(scenario, plan), runs);
+}
+
+function drawReference(scenario) {
+  const section = document.getElementById("reference");
+  const header = html("header");
+  header.append(html("h2", "", "Reference search"), html("span", "", `score ${scenario.reference.score.toFixed(1)} · reward 1`));
+  section.replaceChildren(header, drawMap(scenario, scenario.reference));
+}
+
+function drawChart(scenario) {
+  const width = 520, height = 170, left = 8, right = 150, top = 14, bottom = 26;
+  const best = (planner) => planner.runs.map((_, index) => Math.max(...planner.runs.slice(0, index + 1).map((run) => run.score)));
+  const series = PANELS.map((panel) => ({ ...panel, values: best(scenario.planners[panel.key]) }));
+  const all = series.flatMap((s) => s.values).concat(scenario.random_score, scenario.reference_score);
+  const low = Math.min(...all) - 2, high = Math.max(...all) + 2;
+  const x = (run) => left + run * (width - left - right) / 5;
+  const y = (score) => top + (high - score) * (height - top - bottom) / (high - low);
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img" });
+  for (const [score, name] of [[scenario.reference_score, "reference search"], [scenario.random_score, "a random plan"]]) {
+    root.append(svg("line", { x1: left, x2: x(5), y1: y(score), y2: y(score), stroke: "var(--line)", "stroke-width": 1 }));
+    root.append(svg("text", { x: x(5) + 10, y: y(score) + 4 }, `${name} ${score.toFixed(1)}`));
+  }
+  const labels = [];
+  for (const s of series) {
+    const colour = s.key === "trained" ? "var(--text)" : "var(--secondary)";
+    if (!s.values.length) continue;
+    root.append(svg("polyline", { points: s.values.map((v, run) => `${x(run)},${y(v)}`).join(" "), fill: "none",
+                                  stroke: colour, "stroke-width": 1.6, "stroke-linejoin": "round" }));
+    s.values.forEach((v, run) => root.append(svg("circle", { cx: x(run), cy: y(v), r: run === Math.min(state.step, s.values.length - 1) ? 4 : 2.2, fill: colour })));
+    const last = s.values.length - 1;
+    labels.push({ at: y(s.values[last]), x: x(last) + 10, text: `${s.key === "trained" ? "trained" : "base"} ${s.values[last].toFixed(1)}`, colour });
+  }
+  // Keep the two end labels, and the reference lines' names, from landing on one another.
+  const taken = [y(scenario.reference_score), y(scenario.random_score)];
+  labels.sort((a, b) => a.at - b.at).forEach((label) => {
+    let at = label.at;
+    for (let pass = 0; pass < 6; pass++) for (const other of taken) if (Math.abs(at - other) < 13) at = other + (at >= other ? 13 : -13);
+    taken.push(at);
+    root.append(svg("text", { x: label.x, y: at + 4, style: `fill:${label.colour}` }, label.text));
+  });
+  for (let run = 0; run < 6; run++) root.append(svg("text", { x: x(run), y: height - 6, "text-anchor": "middle" }, `${run + 1}`));
+  return root;
+}
+
+function drawFacts(scenario) {
+  const section = document.getElementById("facts");
+  const facts = html("dl");
+  const add = (name, value) => facts.append(html("dt", "", name), html("dd", "", value));
+  add("Masts allowed", `up to ${scenario.max_masts}, from ${Object.keys(scenario.sites).length} candidate sites`);
+  add("Target rate", `${scenario.target_rate_mbps} Mb/s for every user`);
+  add("Protected land", scenario.forbidden.length ? `${scenario.forbidden.length} sites may not be built` : "none");
+  const limits = Object.entries(scenario.power_limits);
+  add("Power limits", limits.length ? limits.map(([label, cap]) => `${label} at most ${cap} dBm`).join(", ") : "none");
+  const chartTitle = html("h2", "", "Best score so far, by run");
+  const key = html("div", "key");
+  const swatch = (draw, text) => { const s = svg("svg", { viewBox: "0 0 28 18" }); draw(s); key.append(s, html("span", "", text)); };
+  swatch((s) => { s.append(svg("rect", { x: 1, y: 4, width: 10, height: 10, rx: 2, fill: "var(--data)", "fill-opacity": 0.12 }),
+                             svg("rect", { x: 15, y: 4, width: 10, height: 10, rx: 2, fill: "var(--data)" })); },
+         "A measurement point, from no service to the full target rate. A larger square holds more of the demand.");
+  swatch((s) => s.append(svg("rect", { x: 4, y: 1, width: 20, height: 16, fill: "var(--building)", stroke: "var(--line)" })), "Indoors");
+  swatch((s) => s.append(svg("circle", { cx: 14, cy: 9, r: 4.5, fill: "var(--text)" })), "A mast in the plan, with the direction it points");
+  swatch((s) => s.append(svg("circle", { cx: 14, cy: 9, r: 3.5, fill: "none", stroke: "var(--tertiary)", "stroke-width": 1.2 })), "A candidate site left empty");
+  swatch((s) => s.append(svg("path", { d: "M10,5l8,8m0,-8l-8,8", stroke: "var(--tertiary)", "stroke-width": 1.4, fill: "none" })), "A candidate site on protected land");
+  swatch((s) => s.append(svg("circle", { cx: 14, cy: 9, r: 4.5, fill: "var(--danger)" })), "A mast that breaks a restriction");
+  section.replaceChildren(html("h2", "", "The brief"), facts, chartTitle, drawChart(scenario), key);
+}
+
+function draw() {
+  const scenario = data.scenarios[state.scenario];
+  document.getElementById("scenario-name").textContent = `Scenario ${state.scenario + 1} of ${data.scenarios.length}`;
+  document.querySelectorAll("#steps button").forEach((button, step) => button.setAttribute("aria-pressed", String(step === state.step)));
+  PANELS.forEach((panel) => drawPlanner(panel, scenario));
+  drawReference(scenario);
+  drawFacts(scenario);
+}
+
+function stop() {
+  clearInterval(state.timer);
+  state.timer = null;
+  document.getElementById("play").setAttribute("aria-pressed", "false");
+  document.getElementById("play").textContent = "Play";
+}
+function play() {
+  if (state.timer) return stop();
+  if (state.step === SUBMITTED) state.step = 0; else state.step += 1;
+  draw();
+  document.getElementById("play").setAttribute("aria-pressed", "true");
+  document.getElementById("play").textContent = "Pause";
+  state.timer = setInterval(() => {
+    if (state.step === SUBMITTED) return stop();
+    state.step += 1;
+    draw();
+  }, 1100);
+}
+function move(by) {
+  stop();
+  state.scenario = (state.scenario + by + data.scenarios.length) % data.scenarios.length;
+  state.step = 0;
+  draw();
+}
+
+STEP_NAMES.forEach((name, step) => {
+  const button = html("button", "", name);
+  button.addEventListener("click", () => { stop(); state.step = step; draw(); });
+  document.getElementById("steps").append(button);
+});
+document.getElementById("previous").addEventListener("click", () => move(-1));
+document.getElementById("next").addEventListener("click", () => move(1));
+document.getElementById("play").addEventListener("click", play);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowRight") { stop(); state.step = Math.min(state.step + 1, SUBMITTED); draw(); }
+  if (event.key === "ArrowLeft") { stop(); state.step = Math.max(state.step - 1, 0); draw(); }
+});
+
+const start = new URLSearchParams(location.search);
+state.scenario = Math.min(Math.max(Number(start.get("scenario") || 1) - 1, 0), data.scenarios.length - 1);
+state.step = Math.min(Math.max(Number(start.get("step") || 1) - 1, 0), SUBMITTED);
+document.getElementById("notes").textContent =
+  `The first ${data.scenarios.length} held-out scenarios, in order, with each planner's first episode of the eval ` +
+  `at temperature 1.0. A score is the percent of demand satisfied, less the cost of the masts. The reward places the ` +
+  `submitted plan's score between a random plan (0) and the reference search (1), and is 0 when the plan breaks a restriction.`;
+draw();
+</script>
+</body>
+</html>
