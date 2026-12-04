@@ -9,7 +9,8 @@ dataset id with those splits. Every other flag is passed on to Halo's `eval_env.
 checkpoint and any API model behind an OpenAI-compatible endpoint.
 
 Without `--base_url` the server is the one `VLLM_SERVER_URL` names, else Halo's local default. `--seed N` makes
-the sampling repeatable: episode k of every scenario is sampled with seed N + k.
+the sampling repeatable: with E episodes per scenario, episode k of every scenario is sampled with seed
+N * E + k, so runs with different seeds share no sampling seed.
 """
 
 import argparse
@@ -83,6 +84,12 @@ def run_eval(argv: list[str]) -> None:
     run_generic_env_eval(eval_args)
 
 
+def episode_seed(seed: int, num_samples: int, sample: int) -> int:
+    """The sampling seed of episode `sample` in a run with `--seed seed`: each run has its own block of
+    `num_samples` seeds."""
+    return seed * num_samples + sample
+
+
 def run_seeded(args: argparse.Namespace, split: str, trajectories: Path, passthrough: list[str]) -> None:
     """One eval pass per episode index, each under its own seed, joined into `trajectories` with the first pass's
     meta line. A request carries one seed, so a single pass would sample a scenario's episodes alike."""
@@ -90,7 +97,10 @@ def run_seeded(args: argparse.Namespace, split: str, trajectories: Path, passthr
     with trajectories.open("w") as joined:
         for sample in range(args.num_samples):
             part = trajectories.with_suffix(f".sample{sample}.jsonl")
-            with env_pinned(EXTRA_BODY_VARIABLE, json.dumps({**extra_body, "seed": args.seed + sample})):
+            with env_pinned(
+                EXTRA_BODY_VARIABLE,
+                json.dumps({**extra_body, "seed": episode_seed(args.seed, args.num_samples, sample)}),
+            ):
                 run_eval(eval_argv(args, split, 1, part, passthrough))
             with part.open() as handle:
                 for line in handle:
