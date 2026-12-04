@@ -1,6 +1,20 @@
 import json
+import re
 
-from ranplan.session_logs import IMAGE_NOTE, PRIVATE_TOOL_NOTE, Redactor, export_session, kept_record
+from ranplan.session_logs import (
+    DROPPED_NOTE,
+    IMAGE_NOTE,
+    LISTED_NOTE,
+    OTHER_PROJECT_NOTE,
+    PASTED_NOTE,
+    PRIVATE_TOOL_NOTE,
+    REVIEW_NOTE,
+    Redactor,
+    export_session,
+    kept_block,
+    kept_record,
+    project_folder,
+)
 
 SECRET = "k3y-value-0123456789"
 
@@ -21,7 +35,7 @@ def test_secrets_tokens_and_addresses_are_replaced_and_code_is_left_alone():
 
 
 def test_a_harness_record_is_dropped_and_a_message_keeps_only_its_conversation():
-    assert kept_record({"type": "api-request", "params": {"x": 1}}, set()) is None
+    assert kept_record({"type": "api-request", "params": {"x": 1}}, {}) is None
     record = {
         "type": "assistant",
         "uuid": "u1",
@@ -37,7 +51,7 @@ def test_a_harness_record_is_dropped_and_a_message_keeps_only_its_conversation()
             ],
         },
     }
-    kept = kept_record(record, set())
+    kept = kept_record(record, {})
     assert kept == {
         "type": "assistant",
         "uuid": "u1",
@@ -73,3 +87,50 @@ def test_browser_calls_their_results_and_images_are_removed(tmp_path):
     assert call[0]["input"] == PRIVATE_TOOL_NOTE and results[0]["content"] == PRIVATE_TOOL_NOTE
     assert results[1]["content"] == [{"type": "text", "text": "a file"}, {"type": "text", "text": IMAGE_NOTE}]
     assert results[2] == {"type": "text", "text": IMAGE_NOTE}
+
+
+def test_pasted_content_codes_encoded_addresses_and_other_projects_are_replaced():
+    redactor = Redactor({}, own_projects=("-Users-anna-Desktop-masts",), listed=("Odense", "my Odense flat"))
+    text = (
+        'see <pasted_content id="0c61">an inbox\nwith two lines</pasted_content id="0c61"> and '
+        "One-time code (B85B-32BD) copied; login?email=anna%40example.net&x=1; block 0000-7000; "
+        "ls -Users-anna-Desktop-masts -Users-anna-Desktop-tax-2026; at my Odense flat"
+    )
+    cleaned = redactor.text(text)
+    assert cleaned.endswith(f"at {LISTED_NOTE}")
+    assert "an inbox" not in cleaned and PASTED_NOTE in cleaned
+    assert "B85B-32BD" not in cleaned and "0000-7000" in cleaned
+    assert "anna%40example.net" not in cleaned
+    assert "-Users-anna-Desktop-masts" in cleaned and "tax-2026" not in cleaned and OTHER_PROJECT_NOTE in cleaned
+    assert redactor.counts["pasted block"] == 1 and redactor.counts["other project's folder"] == 1
+
+
+def test_a_dropped_message_keeps_its_place_and_loses_its_content():
+    record = {
+        "type": "assistant",
+        "uuid": "u9",
+        "message": {"role": "assistant", "content": [{"type": "text", "text": "what the inbox said"}]},
+    }
+    kept = kept_record(record, {}, frozenset({"u9"}))
+    assert kept == {"type": "assistant", "uuid": "u9", "message": {"role": "assistant", "content": DROPPED_NOTE}}
+
+
+def test_the_project_folder_of_a_session_is_read_from_its_path(tmp_path):
+    session = tmp_path / "-Users-anna-Desktop-masts" / "subagents" / "agent-1.jsonl"
+    session.parent.mkdir(parents=True)
+    session.touch()
+    assert project_folder(session) == "-Users-anna-Desktop-masts"
+
+
+def test_the_output_of_a_review_command_is_removed_and_its_input_kept():
+    removed: dict[str, str] = {}
+    review = re.compile("traj-")
+    call = {"type": "tool_use", "id": "c1", "name": "Bash", "input": {"command": "grep inbox traj-draft/a.jsonl"}}
+    other = {"type": "tool_use", "id": "c2", "name": "Bash", "input": {"command": "ls"}}
+    assert kept_block(call, removed, review)["input"] == call["input"]
+    kept_block(other, removed, review)
+    private = kept_block(
+        {"type": "tool_result", "tool_use_id": "c1", "content": "what the inbox said"}, removed, review
+    )
+    plain = kept_block({"type": "tool_result", "tool_use_id": "c2", "content": "a.txt"}, removed, review)
+    assert private["content"] == REVIEW_NOTE and plain["content"] == "a.txt"
