@@ -66,7 +66,7 @@ base_commit: "37fee13fca39a47b7ee4d3b357ec468f66b514ff"
 # With a reference row, this is its `compare.py measure` command at one point, or the trainer's launch line of
 # an rl or weight-sync row (README, "Measuring an optimization").
 run:
-  command: "VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>"       # ONE command that reproduces your result
+  command: "VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model mast-planning --seed 0 --data zerocopyeng/mast-planning-scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out /tmp/mast-planning-eval"       # ONE command that reproduces your result
   config: "ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml"        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
   hardware: "H200"    # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
@@ -82,18 +82,26 @@ run:
 result:
   metric: "normalised plan score on 200 held-out scenarios (0 = random plan, 1 = reference optimiser)"        # what you measured, for example "tokens per second per GPU" or "task success"
   unit: "score"
-  baseline: 0.5823    # headline number WITHOUT your change (base commit, or the base model)
-  value: 0.8344     # the same WITH it
+  baseline: 0.5863    # headline number WITHOUT your change (base commit, or the base model)
+  value: 0.8378     # the same WITH it
   repeats: 3        # how many times you measured each side. At least 3.
-  seed: null
-  conditions: "600 episodes per split: 200 scenarios, 3 episodes each. Reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced. Trained model: one rank-192 LoRA adapter, merged into the base for the eval. It is the sum of three adapters trained one after another: supervised run gemma4-sft-v2, step 733 (1 epoch over 16,000 teacher rows from 8,000 training scenarios), GRPO run gemma4-sft2-grpo-v1, step 24 of 24, and GRPO run gemma4-sft2-grpo-v2, step 36 of 36, each started from the merged result of the one before, 48 episodes a GRPO step. The second route is supervised run gemma4-sft-v3 (40,000 rows) and GRPO run gemma4-sft3-grpo-v1, step 36. The points from base are GRPO run gemma4-main-v1."    # anything else that fixes the measurement: batch size, context length, sampling settings
+  seed: 42
+  conditions: "baseline and value are each the mean of three evals of the eval command, with --seed 0, 1 and 2, on the held-out split; with E episodes per scenario, episode k is sampled with seed N * E + k, so the three evals share no sampling seed. seed is the training seed, the trainer's default, which no recipe or command of mine changes. One eval is 600 episodes per split: 200 scenarios, 3 episodes each. Reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced. Trained model: one rank-192 LoRA adapter, merged into the base for the eval. It is the sum of three adapters trained one after another: supervised run gemma4-sft-v2, step 733 (1 epoch over 16,000 teacher rows from 8,000 training scenarios), GRPO run gemma4-sft2-grpo-v1, step 24 of 24, and GRPO run gemma4-sft2-grpo-v2, step 36 of 36, each started from the merged result of the one before, 48 episodes a GRPO step. The second route is supervised run gemma4-sft-v3 (40,000 rows) and GRPO run gemma4-sft3-grpo-v1, step 36. The points from base are GRPO run gemma4-main-v1."    # anything else that fixes the measurement: batch size, context length, sampling settings
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
   points:
-    - {label: "heldout, reported adapter (supervised, then 60 GRPO steps)", baseline: 0.5823, value: 0.8344}
-    - {label: "novel sites, reported adapter", baseline: 0.5756, value: 0.8253}
+    - {label: "heldout, reported adapter, mean of eval seeds 0, 1 and 2", baseline: 0.5863, value: 0.8378}
+    - {label: "heldout, reported adapter, eval seed 0", baseline: 0.5968, value: 0.8370}
+    - {label: "heldout, reported adapter, eval seed 1", baseline: 0.5879, value: 0.8402}
+    - {label: "heldout, reported adapter, eval seed 2", baseline: 0.5742, value: 0.8362}
+    - {label: "novel sites, reported adapter, mean of eval seeds 0, 1 and 2", baseline: 0.5787, value: 0.8276}
+    - {label: "novel sites, reported adapter, eval seed 0", baseline: 0.5782, value: 0.8313}
+    - {label: "novel sites, reported adapter, eval seed 1", baseline: 0.5844, value: 0.8265}
+    - {label: "novel sites, reported adapter, eval seed 2", baseline: 0.5735, value: 0.8250}
+    - {label: "heldout, reported adapter, eval without a seed (so are all points below)", baseline: 0.5823, value: 0.8344}
+    - {label: "novel sites, reported adapter, eval without a seed", baseline: 0.5756, value: 0.8253}
     - {label: "heldout, the same stages as a chain of merges", baseline: 0.5823, value: 0.8308}
     - {label: "novel sites, the same stages as a chain of merges", baseline: 0.5756, value: 0.8191}
     - {label: "heldout, supervised then 24 GRPO steps", baseline: 0.5823, value: 0.8134}
@@ -134,7 +142,7 @@ finetune:
   dataset: "https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "ranplan/expert.py"   # path of the code that generated it
   generated_with: []    # models that generated the data, each as "<service>: <model>"
-  eval_command: "VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_command: "VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data zerocopyeng/mast-planning-scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
@@ -146,7 +154,7 @@ finetune:
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
   used: "Modal: the supervised runs, every merge, serving for every eval, the general check, and async GRPO with the trainer and the vLLM engine in one container (ranplan/modal_grpo.py): the last 36 GRPO steps of the reported model, the second route and both new arms of the restriction experiment. White Circle: two policies for the client's restrictions as the reward's only check of them in one training arm (restrictions: whitecircle, ranplan/whitecircle_check.py), compared with an arm that checks nothing and one that uses the scenario's own record; in that arm's 1,152 training episodes White Circle flagged 39 of the 40 plans that broke a restriction and at most 1 of 1,110 that did not (ranplan/arm_agreement.py, competition/artifacts/whitecircle). OpenRouter: the API model baselines on the eval scenarios and the base model's general check."    # which partner platforms you used, and for what
-  url: ""           # where to look at what you built, for example a demo
+  url: "https://huggingface.co/spaces/zerocopyeng/mast-planning"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -173,17 +181,17 @@ final_review: false
 #   3. Upload the archive to a Hugging Face repository, public by your final submission, and list its
 #      https://huggingface.co/ address here. An archive under 10 MB can be committed instead: list its path,
 #      for example trajectories.tar.gz.
-trajectories: []
+trajectories: ["https://huggingface.co/datasets/zerocopyeng/mast-planning-trajectories"]
 builds_on: ["google/gemma-4-26B-A4B-it, the base model", "NVIDIA Aerial Omniverse Digital Twin, used once to trace the ray paths of the campus model", "openai/gsm8k and cais/mmlu, the questions of the general check", "vLLM, through Halo's vLLM image"]       # anyone else's published work you reused. You only get credit for what you add on top.
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://huggingface.co/spaces/zerocopyeng/mast-planning"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
                     # a "Platforms used" section.
 artifacts: ["competition/artifacts"]     # paths with logs, traces or profiles
 agents: [{name: "Claude Code", model: "claude-fable-5-2"}]          # coding agents used: - {name: "Claude Code", model: "..."}
-notes: "Two stages. Stage 1, supervised: python ranplan/sft.py ranplan/configs/gemma4-26b-a4b-mast-planning-sft-lora.yaml --output_dir=<folder> --num_train_epochs=1 --save_steps=100 --eval_steps=100, on the teacher episodes in finetune.dataset; its adapter is zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-lora. It is merged into the base with scripts/after_training/merge_peft_adapters.py --streaming. Stage 2, GRPO, is finetune.command, started from that merged model with the vLLM server serving it: 24 steps (adapter zerocopyeng/gemma-4-26b-a4b-mast-planning-sft-grpo-lora), merged again, then the same command with --max_steps=36 --warmup_steps=2 from the result. finetune.checkpoint is the three adapters as one rank-192 adapter on google/gemma-4-26B-A4B-it, made with python -m ranplan.combine_adapters; result.value is the eval of that adapter, merged once into the base. GRPO trains on data/scenarios/train.jsonl of finetune.eval_data, never on its heldout or novel split. Restriction experiment: three 24-step GRPO runs from the merged supervised model that differ in one setting (recipes ...-lora.yaml, ...-lora-whitecircle.yaml, ...-lora-unchecked.yaml); over 1,200 eval episodes each, 13, 22 and 31 plans break a restriction, from 61 before."    # free form: anything else the judges should know
-limitations: "One training seed for each run; the second route is the only repeat and differs in more than the seed. The restriction experiment has one run per arm, and 24 steps did not separate the White Circle arm from the other two (Fisher exact p = 0.17 against the scenario's record, 0.27 against no check). The reported model still breaks a restriction in 4 of 1,200 episodes. A greedy search with 60 simulator runs scores 0.908, above the model. The adapters and the two datasets on Hugging Face are private until the final submission. General check (ranplan/general_check.py, replies in competition/artifacts/general-check): with thinking off the reported model matches base (maths 97 against 98 of 100, knowledge 162 against 160 of 200, all 20 instruction and 22 tool-use items on both sides). With the server's default, thinking on, and a 2,048-token cap, both models often reason to the cap and return no answer: maths 59 against 61, knowledge 163 against 166, instructions and tool use equal."    # free form: where it does not help, what it costs, what you did not test
+notes: "Two stages. Stage 1, supervised: python ranplan/sft.py ranplan/configs/gemma4-26b-a4b-mast-planning-sft-lora.yaml --output_dir=<folder> --num_train_epochs=1 --save_steps=100 --eval_steps=100, on the teacher episodes in finetune.dataset; its adapter is merged into the base with scripts/after_training/merge_peft_adapters.py --streaming (the merged model is zerocopyeng/gemma-4-26b-a4b-mast-planning-sft). Stage 2, GRPO, is finetune.command, started from that merged model with the vLLM server serving it: 24 steps, merged again, then the same command with --max_steps=36 --warmup_steps=2 from the result. The adapter of every run is in zerocopyeng/gemma-4-26b-a4b-mast-planning-stages. finetune.checkpoint is the three adapters as one rank-192 adapter on google/gemma-4-26B-A4B-it, made with python -m ranplan.combine_adapters; zerocopyeng/gemma-4-26b-a4b-mast-planning-merged is that adapter merged once into the base, and every score of the reported model is an eval of those merged weights. To score a model, serve it in Halo's vLLM image from the checkout: vllm serve <model> --port 8000 --dtype auto --moe-backend triton --return-tokens-as-token-ids --logprobs-mode processed_logprobs --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4 --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name mast-planning, with <model> google/gemma-4-26B-A4B-it for the baseline and zerocopyeng/gemma-4-26b-a4b-mast-planning-merged for the result; then run.command in Halo's image with the checkout at /workspace. It needs no token. GRPO trains on data/scenarios/train.jsonl of finetune.eval_data, never on its heldout or novel split. Restriction experiment: three 24-step GRPO runs from the merged supervised model that differ in one setting (recipes ...-lora.yaml, ...-lora-whitecircle.yaml, ...-lora-unchecked.yaml); over 1,200 eval episodes each, 13, 22 and 31 plans break a restriction, from 61 before."    # free form: anything else the judges should know
+limitations: "One training seed for each run; the second route is the only repeat and differs in more than the seed. The restriction experiment has one run per arm, and 24 steps did not separate the White Circle arm from the other two (Fisher exact p = 0.17 against the scenario's record, 0.27 against no check). The reported model still breaks a restriction in 5 of the 3,600 episodes of its three seeded evals. A seed does not make an episode repeat exactly: of 200 episodes sampled twice with the same seed, about half had the same reward. A greedy search with 60 simulator runs scores 0.908, above the model. There is no post on X, so finetune.post is empty. General check (ranplan/general_check.py, replies in competition/artifacts/general-check): with thinking off the reported model matches base (maths 97 against 98 of 100, knowledge 162 against 160 of 200, all 20 instruction and 22 tool-use items on both sides). With the server's default, thinking on, and a 2,048-token cap, both models often reason to the cap and return no answer: maths 59 against 61, knowledge 163 against 166, instructions and tool use equal."    # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

@@ -48,14 +48,20 @@
 <main>
 <h1>Gemma 4 plans 5G masts on a ray-traced campus with six simulator runs</h1>
 <p>Team lead: @RaulMalik. Track: <code>ft-gemma</code>, model <code>google/gemma-4-26B-A4B-it</code>. White Circle Halo Competition.</p>
+<p><a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning">Model</a> ·
+<a href="https://github.com/RaulMalik/halo/tree/work/ranplan">code</a> ·
+<a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios">scenarios</a> ·
+<a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes">teacher episodes</a> ·
+<a href="https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths">ray paths</a></p>
 <h2>What I did</h2>
 <p>I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
 layouts in a ray-tracing simulator through a tool, and hands one in. It gets six simulator runs. On 200 held-out
-scenarios its plans score 0.834 on a scale where a random plan is 0 and my reference optimiser is 1. The base
-model scores 0.582, and a genetic algorithm with 60 simulator runs scores 0.811.</p>
+scenarios its plans score 0.838 on a scale where a random plan is 0 and my reference optimiser is 1. The base
+model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811.</p>
 <p>The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
 teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environment's own reward take it to
-0.834, and to 0.825 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original model.</p>
+0.838, and to 0.828 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original
+model.</p>
 <p>I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones.</p>
 <h2>Why this task</h2>
@@ -134,8 +140,59 @@ result, 36 more (128 minutes on two H200).</p>
 itself a LoRA of rank 192 on the original model (<code>ranplan/combine_adapters.py</code>). That adapter is the checkpoint.
 Every score of the reported model below is from an eval of that adapter, merged once into the base.</p>
 <h2>Results</h2>
-<p>Each score is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
-enforced. The spread is one standard error.</p>
+<p>One eval is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
+enforced. I ran the eval command three times on the base model and on the reported adapter, with seeds 0, 1 and 2.
+Two runs share no sampling seed.</p>
+<table>
+<thead>
+<tr>
+<th>Split</th>
+<th>Model</th>
+<th>Seed 0</th>
+<th>Seed 1</th>
+<th>Seed 2</th>
+<th>Mean</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Held-out</td>
+<td>Base Gemma 4 26B-A4B</td>
+<td>0.597</td>
+<td>0.588</td>
+<td>0.574</td>
+<td><strong>0.586</strong></td>
+</tr>
+<tr>
+<td>Held-out</td>
+<td>Reported adapter</td>
+<td>0.837</td>
+<td>0.840</td>
+<td>0.836</td>
+<td><strong>0.838</strong></td>
+</tr>
+<tr>
+<td>Novel sites</td>
+<td>Base Gemma 4 26B-A4B</td>
+<td>0.578</td>
+<td>0.584</td>
+<td>0.573</td>
+<td><strong>0.579</strong></td>
+</tr>
+<tr>
+<td>Novel sites</td>
+<td>Reported adapter</td>
+<td>0.831</td>
+<td>0.826</td>
+<td>0.825</td>
+<td><strong>0.828</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
+of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.</p>
+<p>The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
+standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.</p>
 <table>
 <thead>
 <tr>
@@ -177,9 +234,9 @@ enforced. The spread is one standard error.</p>
 <td>0.8% / 0.2%</td>
 </tr>
 <tr>
-<td><strong>The same three stages as one adapter</strong></td>
-<td><strong>0.834 ± 0.004</strong></td>
-<td><strong>0.825 ± 0.004</strong></td>
+<td>The same three stages as one adapter</td>
+<td>0.834 ± 0.004</td>
+<td>0.825 ± 0.004</td>
 <td>0.3% / 0.3%</td>
 </tr>
 </tbody>
@@ -417,7 +474,10 @@ With thinking off, as the planner is trained and scored, the two match.</p>
 <ul>
 <li>One training seed per run. The two routes are the only repeat, and they differ in more than the seed.</li>
 <li>The restriction experiment has one run per arm, and 24 steps did not separate White Circle from the record.</li>
-<li>The reported model still breaks a restriction in 4 of 1,200 episodes, each a power limit.</li>
+<li>The reported model still breaks a restriction in 5 of 3,600 episodes: four power limits and one mast on
+protected land.</li>
+<li>A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half
+had the same reward.</li>
 <li>A greedy search with 60 simulator runs scores 0.908. The model is where a search should start, and it does
 not replace one.</li>
 <li>One campus. The novel split changes the sites, not the buildings.</li>
@@ -443,17 +503,20 @@ torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast
 # the three adapters as one, on the original model
 python -m ranplan.combine_adapters --adapters &lt;sft adapter&gt; &lt;grpo adapter 1&gt; &lt;grpo adapter 2&gt; --out &lt;adapter&gt;
 
-# serve a model for the eval, in Halo's vLLM image (halo:vllm-0.32.0-1.3.0)
+# serve a model for the eval, in Halo's vLLM image (halo:vllm-0.32.0-1.3.0): the base model, or the reported
+# model with its adapter merged in, zerocopyeng/gemma-4-26b-a4b-mast-planning-merged
 vllm serve &lt;model&gt; --port 8000 --dtype auto --moe-backend triton --return-tokens-as-token-ids \
     --logprobs-mode processed_logprobs --enable-prefix-caching --enable-auto-tool-choice \
     --tool-call-parser gemma4 --reasoning-parser gemma4 \
     --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name &lt;served model name&gt;
 
-# eval, for the base model and the trained one
+# eval, in Halo's image with the checkout at /workspace, for the base model and the trained one
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model &lt;served model name&gt; --seed &lt;seed&gt; \
-    --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
-    --out &lt;output folder&gt;
+    --data zerocopyeng/mast-planning-scenarios \
+    --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out &lt;output folder&gt;
 </code></pre>
+<p>The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
+from a clean copy of the repository.</p>
 <h2>Third-party materials</h2>
 <ul>
 <li>Halo 1.3.0 and its images, for training, merging, serving and the eval loop.</li>
@@ -467,34 +530,46 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model &lt;ser
 <tr>
 <th>Platform</th>
 <th>What ran there</th>
+<th>How much</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Modal</td>
 <td>The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (<code>ranplan/modal_grpo.py</code>)</td>
+<td>about $176 of the $230 credit, on H200</td>
 </tr>
 <tr>
-<td>Hugging Face Jobs</td>
-<td>The GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, <code>h200</code> each) and the supervised run on the first teacher; the model and dataset repositories</td>
+<td>Hugging Face</td>
+<td>Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, <code>h200</code> each) and the supervised run on the first teacher. Hub: the models, the datasets and this page</td>
+<td>about $147 of the $150 credit</td>
 </tr>
 <tr>
 <td>White Circle</td>
 <td>Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record</td>
+<td>1,152 training episodes and 282 saved episodes checked, and a few rate-limit tests, on the promo credit</td>
 </tr>
 <tr>
 <td>OpenRouter</td>
 <td>The API model baselines and the base model's general check</td>
+<td>$2.71</td>
 </tr>
 </tbody>
 </table>
+<p>Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
+bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle
+reads the client's rules as text, which is the form a real client gives them in. OpenRouter gave me two API
+models behind the one endpoint format my eval command already speaks.</p>
 <h2>How agents were used</h2>
-<p>I worked with Claude Code (<code>claude-fable-5-2</code>) throughout. The session logs are submitted as trajectories.</p>
+<p>I worked with Claude Code (<code>claude-fable-5-2</code>) throughout: it wrote the code in <code>ranplan/</code> with me, launched
+and watched the runs, and drafted this page from the result files. The session logs are submitted as
+trajectories, with private content removed by <code>ranplan/session_logs.py</code>:
+<a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-trajectories">zerocopyeng/mast-planning-trajectories</a>.</p>
 
 </main>
 <script>
 "use strict";
-const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.5822854236877969, "episodes": 600}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.8344429331565548, "episodes": 600}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8228, "episodes": 86}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7326, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}};
+const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8228, "episodes": 86}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7326, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}};
 const SVG = "http://www.w3.org/2000/svg";
 function svg(name, attributes = {}, text) {
   const node = document.createElementNS(SVG, name);

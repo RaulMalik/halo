@@ -11,7 +11,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
 - Best-use tracks: modal, white-circle, openrouter
 - Team lead: @RaulMalik
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Branch of the public fork that holds the final code: work
 
 ## What changed and why
 
@@ -30,34 +30,33 @@ are in `ranplan/`.
 
 ## Result
 
-Normalised plan score on 200 held-out scenarios: 0.5823 for the base model, 0.8344 for the reported adapter
-(supervised run `gemma4-sft-v2`, step 733, then GRPO runs `gemma4-sft2-grpo-v1`, step 24, and
-`gemma4-sft2-grpo-v2`, step 36; trained on H200). Each number is 600 episodes: 200 scenarios, 3 episodes each,
+Normalised plan score on 200 held-out scenarios: 0.5863 for the base model, 0.8378 for the reported adapter. Each
+is the mean of three evals with seeds 0, 1 and 2, and one eval is 600 episodes: 200 scenarios, 3 episodes each,
 reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced.
+The adapter is the sum of supervised run `gemma4-sft-v2`, step 733, and GRPO runs `gemma4-sft2-grpo-v1`, step
+24, and `gemma4-sft2-grpo-v2`, step 36, trained on H200.
 
-- heldout, reported adapter (supervised, then 60 GRPO steps): 0.5823 to 0.8344
-- novel sites, reported adapter: 0.5756 to 0.8253
-- heldout, the same stages as a chain of merges: 0.5823 to 0.8308
-- novel sites, the same stages as a chain of merges: 0.5756 to 0.8191
-- heldout, supervised then 24 GRPO steps: 0.5823 to 0.8134
-- novel sites, supervised then 24 GRPO steps: 0.5756 to 0.7922
-- heldout, supervised only: 0.5823 to 0.7550
-- novel sites, supervised only: 0.5756 to 0.7427
-- heldout, second route (40,000 supervised rows, then 36 GRPO steps): 0.5823 to 0.8311
-- novel sites, second route: 0.5756 to 0.8099
-- heldout, GRPO from base, step 200: 0.5823 to 0.6996
-- novel sites, GRPO from base, step 200: 0.5756 to 0.7173
+- heldout, mean of the three seeds: 0.5863 to 0.8378. Seeds 0, 1 and 2: 0.5968 to 0.8370, 0.5879 to 0.8402 and
+  0.5742 to 0.8362.
+- novel sites, mean of the three seeds: 0.5787 to 0.8276. Seeds 0, 1 and 2: 0.5782 to 0.8313, 0.5844 to 0.8265
+  and 0.5735 to 0.8250.
+
+The manifest also holds twelve points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253
+novel sites), each training stage, the second route and GRPO from the base model.
 
 The summaries behind these numbers are in `competition/artifacts/`.
 
 ## How to reproduce
 
 ```bash
-VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>
+VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model mast-planning --seed 0 --data zerocopyeng/mast-planning-scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out /tmp/mast-planning-eval
 ```
 
-It scores the model a vLLM server is serving, so it runs once for the base model and once for the trained one. It
-needs one GPU for the server, was measured on an H200, and takes 15 minutes for both eval splits.
+It scores the model a vLLM server is serving under the name `mast-planning`, so it runs once for the base model
+and once for the trained one, `zerocopyeng/gemma-4-26b-a4b-mast-planning-merged`. The manifest's `notes` hold the
+server's command. Run it in Halo's image with the checkout at `/workspace`. It needs no token: the scenarios and
+the ray paths are public datasets. It needs one GPU for the server, was measured on an H200, and takes 15
+minutes for both eval splits.
 
 ## What it builds on
 
@@ -71,9 +70,8 @@ needs one GPU for the server, was measured on an H200, and takes 15 minutes for 
 One training seed for each run; the second route is the only repeat and differs in more than the seed. The
 restriction experiment has one run per arm. Over 1,200 eval episodes each, 13 plans break a restriction with the
 scenario's record as the check, 22 with White Circle and 31 with no check, from 61 before. Twenty-four steps did
-not separate the White Circle arm from the other two. The reported model still breaks a restriction in 4 of 1,200
-episodes. A greedy search with 60 simulator runs scores 0.908, above the model. The adapters
-(`zerocopyeng/gemma-4-26b-a4b-mast-planning` is the reported one) and the two datasets on Hugging Face are
-private until the final submission. On the general check (`ranplan/general_check.py`) the reported model matches
+not separate the White Circle arm from the other two. The reported model still breaks a restriction in 5 of the
+3,600 episodes of its three seeded evals. A greedy search with 60
+simulator runs scores 0.908, above the model. There is no post on X. On the general check (`ranplan/general_check.py`) the reported model matches
 base with thinking off. With thinking on, both often reason to the 2,048-token cap and return no answer; the
 counts are in the manifest's `limitations`.

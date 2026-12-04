@@ -1,20 +1,27 @@
 # Gemma 4 plans 5G masts on a ray-traced campus with six simulator runs
 
-<!-- DRAFT for the Hugging Face Space or Lovable page. Not published. Every number is from a file under
-competition/artifacts/ and changes when a later run replaces the reported model. Team lead: @RaulMalik -->
+<!-- The source of the page at https://huggingface.co/spaces/zerocopyeng/mast-planning, built with
+competition/page/build.py. Every number is from a file under competition/artifacts/. -->
 
 Team lead: @RaulMalik. Track: `ft-gemma`, model `google/gemma-4-26B-A4B-it`. White Circle Halo Competition.
+
+[Model](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning) ·
+[code](https://github.com/RaulMalik/halo/tree/work/ranplan) ·
+[scenarios](https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios) ·
+[teacher episodes](https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes) ·
+[ray paths](https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths)
 
 ## What I did
 
 I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
 layouts in a ray-tracing simulator through a tool, and hands one in. It gets six simulator runs. On 200 held-out
-scenarios its plans score 0.834 on a scale where a random plan is 0 and my reference optimiser is 1. The base
-model scores 0.582, and a genetic algorithm with 60 simulator runs scores 0.811.
+scenarios its plans score 0.838 on a scale where a random plan is 0 and my reference optimiser is 1. The base
+model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811.
 
 The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
 teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environment's own reward take it to
-0.834, and to 0.825 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original model.
+0.838, and to 0.828 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original
+model.
 
 I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones.
@@ -88,8 +95,22 @@ Every score of the reported model below is from an eval of that adapter, merged 
 
 ## Results
 
-Each score is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
-enforced. The spread is one standard error.
+One eval is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
+enforced. I ran the eval command three times on the base model and on the reported adapter, with seeds 0, 1 and 2.
+Two runs share no sampling seed.
+
+| Split | Model | Seed 0 | Seed 1 | Seed 2 | Mean |
+|---|---|---|---|---|---|
+| Held-out | Base Gemma 4 26B-A4B | 0.597 | 0.588 | 0.574 | **0.586** |
+| Held-out | Reported adapter | 0.837 | 0.840 | 0.836 | **0.838** |
+| Novel sites | Base Gemma 4 26B-A4B | 0.578 | 0.584 | 0.573 | **0.579** |
+| Novel sites | Reported adapter | 0.831 | 0.826 | 0.825 | **0.828** |
+
+The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
+of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.
+
+The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
+standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.
 
 | Model | Held-out | Novel sites | Breaks a restriction |
 |---|---|---|---|
@@ -98,7 +119,7 @@ enforced. The spread is one standard error.
 | Supervised, 16,000 rows | 0.755 ± 0.008 | 0.743 ± 0.009 | 5.0% / 5.2% |
 | then GRPO, 24 steps | 0.813 ± 0.005 | 0.792 ± 0.006 | 1.0% / 1.2% |
 | then GRPO, 36 more steps | 0.831 ± 0.005 | 0.819 ± 0.004 | 0.8% / 0.2% |
-| **The same three stages as one adapter** | **0.834 ± 0.004** | **0.825 ± 0.004** | 0.3% / 0.3% |
+| The same three stages as one adapter | 0.834 ± 0.004 | 0.825 ± 0.004 | 0.3% / 0.3% |
 
 The novel-site split offers only sites the model never saw in training, and the gain holds there.
 
@@ -232,7 +253,10 @@ With thinking off, as the planner is trained and scored, the two match.
 
 - One training seed per run. The two routes are the only repeat, and they differ in more than the seed.
 - The restriction experiment has one run per arm, and 24 steps did not separate White Circle from the record.
-- The reported model still breaks a restriction in 4 of 1,200 episodes, each a power limit.
+- The reported model still breaks a restriction in 5 of 3,600 episodes: four power limits and one mast on
+  protected land.
+- A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half
+  had the same reward.
 - A greedy search with 60 simulator runs scores 0.908. The model is where a search should start, and it does
   not replace one.
 - One campus. The novel split changes the sites, not the buildings.
@@ -260,19 +284,21 @@ torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast
 # the three adapters as one, on the original model
 python -m ranplan.combine_adapters --adapters <sft adapter> <grpo adapter 1> <grpo adapter 2> --out <adapter>
 
-# serve a model for the eval, in Halo's vLLM image (halo:vllm-0.32.0-1.3.0)
+# serve a model for the eval, in Halo's vLLM image (halo:vllm-0.32.0-1.3.0): the base model, or the reported
+# model with its adapter merged in, zerocopyeng/gemma-4-26b-a4b-mast-planning-merged
 vllm serve <model> --port 8000 --dtype auto --moe-backend triton --return-tokens-as-token-ids \
     --logprobs-mode processed_logprobs --enable-prefix-caching --enable-auto-tool-choice \
     --tool-call-parser gemma4 --reasoning-parser gemma4 \
     --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name <served model name>
 
-# eval, for the base model and the trained one
+# eval, in Halo's image with the checkout at /workspace, for the base model and the trained one
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> \
-    --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
-    --out <output folder>
+    --data zerocopyeng/mast-planning-scenarios \
+    --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>
 ```
 
-<!-- To add: links to the public model, datasets and repository. -->
+The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
+from a clean copy of the repository.
 
 ## Third-party materials
 
@@ -283,15 +309,21 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served
 
 ## Platforms used
 
-<!-- To complete with the final amounts before publishing. -->
+| Platform | What ran there | How much |
+|---|---|---|
+| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $176 of the $230 credit, on H200 |
+| Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
+| White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 282 saved episodes checked, and a few rate-limit tests, on the promo credit |
+| OpenRouter | The API model baselines and the base model's general check | $2.71 |
 
-| Platform | What ran there |
-|---|---|
-| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) |
-| Hugging Face Jobs | The GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher; the model and dataset repositories |
-| White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record |
-| OpenRouter | The API model baselines and the base model's general check |
+Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
+bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle
+reads the client's rules as text, which is the form a real client gives them in. OpenRouter gave me two API
+models behind the one endpoint format my eval command already speaks.
 
 ## How agents were used
 
-I worked with Claude Code (`claude-fable-5-2`) throughout. The session logs are submitted as trajectories.
+I worked with Claude Code (`claude-fable-5-2`) throughout: it wrote the code in `ranplan/` with me, launched
+and watched the runs, and drafted this page from the result files. The session logs are submitted as
+trajectories, with private content removed by `ranplan/session_logs.py`:
+[zerocopyeng/mast-planning-trajectories](https://huggingface.co/datasets/zerocopyeng/mast-planning-trajectories).

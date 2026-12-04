@@ -1,7 +1,12 @@
 import json
 import re
 
-from ranplan.session_logs import (
+import pytest
+
+# The export reads the .env through `ranplan.modal_secrets`, which imports Modal.
+pytest.importorskip("modal")
+
+from ranplan.session_logs import (  # noqa: E402
     DROPPED_NOTE,
     IMAGE_NOTE,
     LISTED_NOTE,

@@ -18,12 +18,14 @@ PAGE = Path(__file__).resolve().parent
 COMPETITION = PAGE.parent
 ARTIFACTS = COMPETITION / "artifacts"
 SPLIT = "heldout"
-# The planners the first figure places at six simulator runs: label, where the score is read, and its group.
+EVAL_SEEDS = (0, 1, 2)
+# The planners the first figure places at six simulator runs: label, the evals whose mean score is drawn, and
+# its group.
 PLANNERS = (
-    ("Base Gemma 4", "gemma4-26b-base-nothink-marked", "stage"),
-    ("GRPO from base, 200 steps", "gemma4-main-v1-step200", "stage"),
-    ("Supervised only", "gemma4-sft-v2", "stage"),
-    ("Supervised, then 60 GRPO steps", "gemma4-mast-planning-r192", "ours"),
+    ("Base Gemma 4", tuple(f"gemma4-26b-base-seed{seed}" for seed in EVAL_SEEDS), "stage"),
+    ("GRPO from base, 200 steps", ("gemma4-main-v1-step200",), "stage"),
+    ("Supervised only", ("gemma4-sft-v2",), "stage"),
+    ("Supervised, then 60 GRPO steps", tuple(f"gemma4-mast-planning-r192-seed{seed}" for seed in EVAL_SEEDS), "ours"),
 )
 API_MODELS = {"openai/gpt-6.2-sol": "gpt-6.2-sol", "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash"}
 SEARCH_NAMES = {"random": "best of random plans", "genetic": "genetic algorithm", "greedy": "greedy search"}
@@ -47,9 +49,11 @@ OTHER_COMMENT = re.compile(r"<!--(?! figure: \w+ -->).*?-->\n?", re.DOTALL)
 def results() -> dict:
     """What the first figure draws: each planner's held-out score at six runs, and each search method's by runs."""
     planners = []
-    for label, folder, group in PLANNERS:
-        summary = json.loads((ARTIFACTS / folder / "summary.json").read_text())[SPLIT]
-        planners.append({"label": label, "group": group, "score": summary["score"], "episodes": summary["episodes"]})
+    for label, folders, group in PLANNERS:
+        evals = [json.loads((ARTIFACTS / folder / "summary.json").read_text())[SPLIT] for folder in folders]
+        score = sum(summary["score"] for summary in evals) / len(evals)
+        episodes = sum(summary["episodes"] for summary in evals)
+        planners.append({"label": label, "group": group, "score": score, "episodes": episodes})
     api = json.loads((ARTIFACTS / "api-baselines-heldout100.json").read_text())["models"]
     for model, label in API_MODELS.items():
         planners.append(

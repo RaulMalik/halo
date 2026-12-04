@@ -1,0 +1,24 @@
+{
+  "heldout": {
+    "episodes": 600,
+    "lost": 0,
+    "score": 0.587882053637762,
+    "score_stderr": 0.009565379551487977,
+    "physics_score": 0.5975176876599891,
+    "submitted": 0.9783333333333334,
+    "violated": 0.015332197614991482,
+    "simulations": 5.88,
+    "masts": 3.4616695059625213
+  },
+  "novel": {
+    "episodes": 600,
+    "lost": 0,
+    "score": 0.5843588932706311,
+    "score_stderr": 0.009825468581067339,
+    "physics_score": 0.5980342475398732,
+    "submitted": 0.98,
+    "violated": 0.01870748299319728,
+    "simulations": 5.8933333333333335,
+    "masts": 3.4676870748299318
+  }
+}
