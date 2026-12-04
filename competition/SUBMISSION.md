@@ -9,7 +9,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Model: google/gemma-4-26B-A4B-it
 - Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
 - Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
+- Best-use tracks: modal, white-circle, openrouter
 - Team lead: @RaulMalik
 - Branch of the public fork that holds the final code: <!-- for example work -->
 
@@ -46,14 +46,18 @@ The summaries behind these numbers are in `competition/artifacts/`.
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> --data data/scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+It scores the model a vLLM server is serving, so it runs once for the base model and once for the trained one. It
+needs one GPU for the server, was measured on an H200, and takes 15 minutes for both eval splits.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+- `google/gemma-4-26B-A4B-it`, the base model.
+- NVIDIA Aerial Omniverse Digital Twin, used once to trace the ray paths of the campus model.
+- `openai/gsm8k` and `cais/mmlu`, the questions of the general check.
+- vLLM, through Halo's vLLM image.
 
 ## Limits
 
