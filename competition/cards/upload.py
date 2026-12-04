@@ -26,7 +26,6 @@ REPOSITORIES = (
     ("dataset-scenarios.md", "dataset", "mast-planning-scenarios"),
     ("dataset-teacher-episodes.md", "dataset", "mast-planning-teacher-episodes"),
     ("dataset-raypaths.md", "dataset", "ballerup-campus-raypaths"),
-    ("dataset-trajectories.md", "dataset", "mast-planning-trajectories"),
 )
 
 

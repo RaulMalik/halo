@@ -330,6 +330,5 @@ models behind the one endpoint format my eval command already speaks.
 ## How agents were used
 
 I worked with Claude Code (`claude-fable-5-2`) throughout: it wrote the code in `ranplan/` with me, launched
-and watched the runs, and drafted this page from the result files. The session logs are submitted as
-trajectories, with private content removed by `ranplan/session_logs.py`:
-[zerocopyeng/mast-planning-trajectories](https://huggingface.co/datasets/zerocopyeng/mast-planning-trajectories).
+and watched the runs, and drafted this page from the result files. I do not publish the session logs, because
+they hold my private conversation.
