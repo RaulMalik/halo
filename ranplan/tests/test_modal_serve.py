@@ -48,6 +48,18 @@ def test_a_checkpoint_is_served_from_the_volume_under_its_own_name(modal_serve):
     assert "--served-model-name" not in modal_serve.serve_command(preset, "secret")
 
 
+def test_an_adapter_is_served_beside_the_base_under_the_name_of_its_repository(modal_serve):
+    preset = modal_serve.PRESETS["gemma4-26b"]
+    command = modal_serve.serve_command(preset, "secret", adapter="someone/mast-planning")
+    assert command[:3] == ["vllm", "serve", "google/gemma-4-26B-A4B-it"]
+    assert "--enable-lora" in command and "--served-model-name" not in command
+    assert command[command.index("--lora-modules") + 1] == "mast-planning=someone/mast-planning"
+    assert int(command[command.index("--max-lora-rank") + 1]) >= 192
+    assert "--enable-lora" not in modal_serve.serve_command(preset, "secret")
+    with pytest.raises(SystemExit, match="not both"):
+        modal_serve.serve_command(preset, "secret", checkpoint="main-step200", adapter="someone/mast-planning")
+
+
 def test_a_required_key_left_empty_stops_the_run(monkeypatch, tmp_path):
     monkeypatch.delenv("VLLM_API_KEY", raising=False)
     monkeypatch.delenv("HF_TOKEN", raising=False)

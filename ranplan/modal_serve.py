@@ -3,10 +3,13 @@
     modal deploy -m ranplan.modal_serve                            # Qwen3-4B on one H100
     RANPLAN_SERVE=gemma4-26b modal deploy -m ranplan.modal_serve   # Gemma 4 26B-A4B
     RANPLAN_SERVE=gemma4-26b RANPLAN_CHECKPOINT=<name> modal deploy -m ranplan.modal_serve
+    RANPLAN_SERVE=gemma4-26b RANPLAN_ADAPTER=<Hugging Face repository> modal deploy -m ranplan.modal_serve
 
-Run them from the repository root. The last one serves a trained model: the merged checkpoint
-`ranplan/modal_merge.py` wrote under `<name>`, with the preset's parsers and template, answering as model `<name>`. The deploy prints the server's address; `ranplan/modal_eval.py` scores
-a model behind it, and so does `ranplan/evaluate.py` on any machine that runs Halo.
+Run them from the repository root. The third one serves a trained model: the merged checkpoint
+`ranplan/modal_merge.py` wrote under `<name>`, with the preset's parsers and template, answering as model
+`<name>`. The fourth serves a LoRA adapter beside the preset's base model, answering as the repository's name.
+The deploy prints the server's address; `ranplan/modal_eval.py` scores a model behind it, and so does
+`ranplan/evaluate.py` on any machine that runs Halo.
 
 The server flags are the ones `docker-compose.vllm.yml` passes, minus the weight-transfer link that only
 training needs, so a model answers here the way it does beside the trainer.
@@ -36,6 +39,9 @@ VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
 PORT = 8000
 PRESET_VARIABLE = "RANPLAN_SERVE"
 CHECKPOINT_VARIABLE = "RANPLAN_CHECKPOINT"
+ADAPTER_VARIABLE = "RANPLAN_ADAPTER"
+# vLLM refuses an adapter above `--max-lora-rank`, which takes few values. The reported adapter has rank 192.
+MAX_LORA_RANK = 256
 GPU_VARIABLE = "RANPLAN_GPU"
 TEMPLATES_IN_IMAGE = "/jinja-templates"
 # The image's PYTHONPATH loads its vLLM patches through a `sitecustomize`, which hides the one Modal's own
@@ -75,8 +81,16 @@ def chosen_preset() -> Preset:
     return PRESETS[name]
 
 
-def serve_command(preset: Preset, api_key: str, checkpoint: str = "") -> list[str]:
-    """The server's command line for the preset's base model, or for the merged checkpoint `checkpoint` of it."""
+def adapter_name(adapter: str) -> str:
+    """The model name a server answers under for the adapter in the Hugging Face repository `adapter`."""
+    return adapter.rstrip("/").rsplit("/", 1)[-1]
+
+
+def serve_command(preset: Preset, api_key: str, checkpoint: str = "", adapter: str = "") -> list[str]:
+    """The server's command line for the preset's base model, for the merged checkpoint `checkpoint` of it, or
+    for the base with the LoRA adapter of the Hugging Face repository `adapter` beside it."""
+    if checkpoint and adapter:
+        raise SystemExit(f"set {CHECKPOINT_VARIABLE} or {ADAPTER_VARIABLE}, not both")
     command = [
         "vllm", "serve", merged_checkpoint_path(checkpoint) if checkpoint else preset.model,
         "--port", str(PORT),
@@ -95,6 +109,9 @@ def serve_command(preset: Preset, api_key: str, checkpoint: str = "") -> list[st
         command += ["--reasoning-parser", preset.reasoning_parser]
     if checkpoint:
         command += ["--served-model-name", checkpoint]
+    if adapter:
+        command += ["--enable-lora", "--max-lora-rank", str(MAX_LORA_RANK)]
+        command += ["--lora-modules", f"{adapter_name(adapter)}={adapter}"]
     return command
 
 
@@ -114,6 +131,7 @@ image = (
             "HF_HOME": WEIGHTS_IN_CONTAINER,
             PRESET_VARIABLE: os.environ.get(PRESET_VARIABLE, DEFAULT_PRESET),
             CHECKPOINT_VARIABLE: os.environ.get(CHECKPOINT_VARIABLE, ""),
+            ADAPTER_VARIABLE: os.environ.get(ADAPTER_VARIABLE, ""),
         }
     )
     .add_local_dir(REPO_ROOT / "jinja-templates", TEMPLATES_IN_IMAGE)
@@ -137,5 +155,10 @@ checkpoints = modal.Volume.from_name(CHECKPOINTS_VOLUME, create_if_missing=True,
 @modal.web_server(port=PORT, startup_timeout=STARTUP_SECONDS)
 def serve() -> None:
     engine_env = {**os.environ, "PYTHONPATH": Path(ENGINE_PYTHONPATH_FILE).read_text()}
-    command = serve_command(preset, os.environ["VLLM_API_KEY"], os.environ.get(CHECKPOINT_VARIABLE, ""))
+    command = serve_command(
+        preset,
+        os.environ["VLLM_API_KEY"],
+        os.environ.get(CHECKPOINT_VARIABLE, ""),
+        os.environ.get(ADAPTER_VARIABLE, ""),
+    )
     subprocess.Popen(command, env=engine_env)
