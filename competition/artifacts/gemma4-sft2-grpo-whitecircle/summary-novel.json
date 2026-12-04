@@ -1,0 +1,13 @@
+{
+  "novel": {
+    "episodes": 600,
+    "lost": 0,
+    "score": 0.7844431708285228,
+    "score_stderr": 0.0064488178982657594,
+    "physics_score": 0.8021640553910281,
+    "submitted": 1.0,
+    "violated": 0.021666666666666667,
+    "simulations": 6.0,
+    "masts": 2.8583333333333334
+  }
+}

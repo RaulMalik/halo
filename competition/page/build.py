@@ -20,7 +20,7 @@ PLANNERS = (
     ("Base Gemma 4", "gemma4-26b-base-nothink-marked", "stage"),
     ("GRPO from base, 200 steps", "gemma4-main-v1-step200", "stage"),
     ("Supervised only", "gemma4-sft-v2", "stage"),
-    ("Supervised, then GRPO", "gemma4-sft2-grpo-v1", "ours"),
+    ("Supervised, then 60 GRPO steps", "gemma4-mast-planning-r192", "ours"),
 )
 API_MODELS = {"openai/gpt-6.2-sol": "gpt-6.2-sol", "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash"}
 SEARCH_NAMES = {"random": "best of random plans", "genetic": "genetic algorithm", "greedy": "greedy search"}
