@@ -22,6 +22,10 @@ and the code in [RaulMalik/halo](https://github.com/RaulMalik/halo), branch `wor
 `trajectories.tar.gz` holds one JSON Lines file per session: two main sessions and one subagent session. Each
 line is one message of the conversation, with its text, reasoning, tool calls and tool results.
 
+One more subagent session is left out. In it the agent read the export to find private content, so it quotes
+what was then removed. The logs end shortly before the final commit, since the session that wrote them was still
+running.
+
 ## What was removed
 
 `ranplan/session_logs.py` in the repository wrote the files from Claude Code's own session files. It keeps only
