@@ -1,0 +1,11 @@
+{
+  "episodes": 1152,
+  "broke_flagged": 39,
+  "broke_passed": 1,
+  "clean_flagged": 1,
+  "clean_passed": 1109,
+  "land_flagged": 13,
+  "not_submitted": 2,
+  "power_flagged": 28,
+  "power_passed": 1
+}

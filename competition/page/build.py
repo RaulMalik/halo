@@ -24,8 +24,17 @@ PLANNERS = (
 )
 API_MODELS = {"openai/gpt-6.2-sol": "gpt-6.2-sol", "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash"}
 SEARCH_NAMES = {"random": "best of random plans", "genetic": "genetic algorithm", "greedy": "greedy search"}
+# The arms of the restriction experiment: what checks the client's restrictions in the reward, and the run.
+ARMS = (
+    ("the scenario's own record", "gemma4-sft2-grpo-v1"),
+    ("White Circle's verdict", "gemma4-sft2-grpo-whitecircle"),
+    ("nothing", "gemma4-sft2-grpo-unchecked"),
+)
+ARM_BLOCK_STEPS = 6
+VIOLATED = "outcome/restriction_violated"
 FIGURES = {
     "runs": '<figure id="runs"></figure>',
+    "arms": '<figure id="arms"></figure>',
     "replay": '<iframe id="replay" src="replay.html" title="Episodes replayed on the campus map" loading="lazy"></iframe>',
 }
 FIGURE_MARK = re.compile(r"<!-- figure: (\w+) -->")
@@ -50,6 +59,17 @@ def results() -> dict:
     return {"planners": planners, "search": {name: sorted(points) for name, points in search.items()}}
 
 
+def arms() -> dict:
+    """Each arm's share of training episodes that broke a restriction, as the mean over blocks of steps."""
+    lines = []
+    for label, folder in ARMS:
+        history = json.loads((ARTIFACTS / folder / "trainer_state.json").read_text())["log_history"]
+        steps = [row[VIOLATED] for row in history if VIOLATED in row]
+        blocks = [steps[start : start + ARM_BLOCK_STEPS] for start in range(0, len(steps), ARM_BLOCK_STEPS)]
+        lines.append({"label": label, "rates": [sum(block) / len(block) for block in blocks]})
+    return {"block_steps": ARM_BLOCK_STEPS, "arms": lines}
+
+
 def body() -> tuple[str, str]:
     """The page's title and its content as HTML."""
     text = OTHER_COMMENT.sub("", (COMPETITION / "WRITEUP.md").read_text())
@@ -64,7 +84,11 @@ def body() -> tuple[str, str]:
 def main() -> None:
     title, content = body()
     page = (PAGE / "template.html").read_text()
-    for mark, value in (("{{title}}", title), ("{{content}}", content), ("{{results}}", json.dumps(results()))):
+    for mark, value in (
+        ("{{title}}", title),
+        ("{{content}}", content),
+        ("{{results}}", json.dumps({**results(), "restriction": arms()})),
+    ):
         if page.count(mark) != 1:
             raise SystemExit(f"template.html must hold {mark} once")
         page = page.replace(mark, value)

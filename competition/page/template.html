@@ -109,8 +109,43 @@ function drawRuns(figure) {
   figure.replaceChildren(root, caption);
 }
 
+function drawArms(figure) {
+  const { block_steps: block, arms } = RESULTS.restriction;
+  const width = 820, height = 330, left = 56, right = 250, top = 16, bottom = 46;
+  const colours = ["var(--body)", "var(--text)", "var(--api)"];
+  const blocks = Math.max(...arms.map((arm) => arm.rates.length));
+  const high = Math.ceil(Math.max(...arms.flatMap((arm) => arm.rates)) * 50) / 50;
+  const x = (index) => left + (index + 0.5) * (width - left - right) / blocks;
+  const y = (rate) => top + (high - rate) / high * (height - top - bottom);
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
+                            "aria-label": "Share of training episodes that broke a restriction, by what checked the restrictions" });
+  for (let tick = 0; tick <= high + 1e-9; tick += 0.02) {
+    root.append(svg("line", { x1: left, x2: width - right, y1: y(tick), y2: y(tick), stroke: "var(--line)" }));
+    root.append(svg("text", { x: left - 10, y: y(tick) + 5, "text-anchor": "end", style: "fill:var(--tertiary)" }, `${Math.round(tick * 100)}%`));
+  }
+  for (let index = 0; index < blocks; index++) {
+    root.append(svg("text", { x: x(index), y: height - 22, "text-anchor": "middle" }, `${index * block + 1}–${(index + 1) * block}`));
+  }
+  root.append(svg("text", { x: (left + width - right) / 2, y: height - 2, "text-anchor": "middle" }, "GRPO steps"));
+  const ends = [];
+  arms.forEach((arm, number) => {
+    root.append(svg("polyline", { points: arm.rates.map((rate, index) => `${x(index)},${y(rate)}`).join(" "), fill: "none",
+                                  stroke: colours[number], "stroke-width": 1.8, "stroke-linejoin": "round" }));
+    arm.rates.forEach((rate, index) => root.append(svg("circle", { cx: x(index), cy: y(rate), r: 3.5, fill: colours[number] })));
+    ends.push({ at: y(arm.rates.at(-1)), x: x(arm.rates.length - 1) + 12, colour: colours[number],
+                text: `${arm.label}  ${(arm.rates.at(-1) * 100).toFixed(1)}%` });
+  });
+  for (const label of spread(ends, 20)) root.append(svg("text", { x: label.x, y: label.at + 5, style: `fill:${label.colour}` }, label.text));
+  const caption = document.createElement("figcaption");
+  caption.textContent = `Share of training episodes whose submitted plan broke a client restriction, by what the reward checked them ` +
+    `with. Each point is the mean over ${block} steps of 48 episodes. The truth is the scenario's own record in all three runs.`;
+  figure.replaceChildren(root, caption);
+}
+
 const runs = document.getElementById("runs");
 if (runs) drawRuns(runs);
+const arms = document.getElementById("arms");
+if (arms) drawArms(arms);
 document.querySelectorAll("main > table").forEach((table) => {
   const wrap = document.createElement("div");
   wrap.className = "table";
