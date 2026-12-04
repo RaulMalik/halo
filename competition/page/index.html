@@ -137,8 +137,9 @@ trains a new LoRA on the merged model against a vLLM rollout server. A step is 4
 episodes each, at learning rate 1e-5. I ran it twice: 24 steps (92 minutes on two H200), then, from the merged
 result, 36 more (128 minutes on two H200).</p>
 <p><strong>One adapter.</strong> Merging a LoRA adds its update to the weights, so the three updates add up, and their sum is
-itself a LoRA of rank 192 on the original model (<code>ranplan/combine_adapters.py</code>). That adapter is the checkpoint.
-Every score of the reported model below is from an eval of that adapter, merged once into the base.</p>
+itself a LoRA of rank 192 on the original model (<code>ranplan/combine_adapters.py</code>). Every score of the reported model
+below is from an eval of that adapter merged once into the base, and those
+<a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged">merged weights</a> are the checkpoint.</p>
 <h2>Results</h2>
 <p>One eval is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
 enforced. I ran the eval command three times on the base model and on the reported adapter, with seeds 0, 1 and 2.
@@ -517,6 +518,10 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model &lt;ser
 </code></pre>
 <p>The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
 from a clean copy of the repository.</p>
+<p>vLLM also serves the <a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning">adapter</a> beside the
+base model, with <code>--enable-lora --max-lora-rank 256</code>. On an H200 it scores 0.838 and 0.834 with seed 0, against
+0.837 and 0.831 for the merged weights. On an 80 GB H100 that server stops at startup, because the base and the
+LoRA buffers leave no memory for the cache.</p>
 <h2>Third-party materials</h2>
 <ul>
 <li>Halo 1.3.0 and its images, for training, merging, serving and the eval loop.</li>
@@ -537,7 +542,7 @@ from a clean copy of the repository.</p>
 <tr>
 <td>Modal</td>
 <td>The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (<code>ranplan/modal_grpo.py</code>)</td>
-<td>about $176 of the $230 credit, on H200</td>
+<td>about $179 of the $230 credit, on H200 and H100</td>
 </tr>
 <tr>
 <td>Hugging Face</td>

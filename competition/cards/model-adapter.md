@@ -65,7 +65,39 @@ of rank 192 with a scale of 1 (`ranplan/combine_adapters.py`). The three adapter
 
 ## Use
 
-USE_SECTION
+The simplest way to run the model is
+[zerocopyeng/gemma-4-26b-a4b-mast-planning-merged](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged),
+this adapter merged into the base, which a server loads with no LoRA flags. Every score in the table above is
+from those merged weights.
+
+vLLM also serves the adapter beside the base. In Halo's vLLM image (`halo:vllm-0.32.0-1.3.0`), from a checkout
+of the competition repository:
+
+```bash
+vllm serve google/gemma-4-26B-A4B-it --port 8000 --dtype auto --moe-backend triton \
+    --enable-lora --max-lora-rank 256 \
+    --lora-modules mast-planning=zerocopyeng/gemma-4-26b-a4b-mast-planning \
+    --return-tokens-as-token-ids --logprobs-mode processed_logprobs --enable-prefix-caching \
+    --enable-auto-tool-choice --tool-call-parser gemma4 --reasoning-parser gemma4 \
+    --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+```
+
+A request for the model `mast-planning` then runs the adapter. Served this way on an H200, the adapter scores
+0.838 on the held-out split and 0.834 on novel sites with seed 0, against 0.837 and 0.831 for the merged
+weights. On an 80 GB H100 the server stops at startup: the base and the LoRA buffers leave 0.4 GiB for the
+cache.
+
+The eval command, in Halo's image with the checkout at `/workspace`:
+
+```bash
+VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model mast-planning --seed 0 \
+    --data zerocopyeng/mast-planning-scenarios \
+    --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out <output folder>
+```
+
+Run the model with reasoning off, as it was trained. The eval command does that through the recipe it reads.
+To merge the adapter yourself, use Halo's `scripts/after_training/merge_peft_adapters.py --streaming` on the base
+at commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`.
 
 ## Limits
 

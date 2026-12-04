@@ -22,7 +22,7 @@ one with `submit`. The reward is the demand satisfied under a validated link bud
 on it with LoRA and reasoning off, in two stages. The first is Halo's SFT on episodes of a search teacher
 (`ranplan/expert.py`), which simulates the best plan of each of six sets of sites and submits the best one. The
 second is Halo's async GRPO on the environment's reward, started from the merged supervised model. The stages' adapters are folded into one LoRA
-adapter on the original model (`ranplan/combine_adapters.py`), which is the checkpoint. A second route with more
+adapter on the original model (`ranplan/combine_adapters.py`); the checkpoint is that adapter merged into the base. A second route with more
 supervised data reaches the same held-out score. In a three-arm experiment White Circle's policies replace the
 scenario's own record as the reward's check of the client's restrictions (`ranplan/whitecircle_check.py`).
 Scenario generation, classical baselines, the eval command, a general check for regressions and the launchers

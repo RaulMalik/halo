@@ -90,8 +90,9 @@ episodes each, at learning rate 1e-5. I ran it twice: 24 steps (92 minutes on tw
 result, 36 more (128 minutes on two H200).
 
 **One adapter.** Merging a LoRA adds its update to the weights, so the three updates add up, and their sum is
-itself a LoRA of rank 192 on the original model (`ranplan/combine_adapters.py`). That adapter is the checkpoint.
-Every score of the reported model below is from an eval of that adapter, merged once into the base.
+itself a LoRA of rank 192 on the original model (`ranplan/combine_adapters.py`). Every score of the reported model
+below is from an eval of that adapter merged once into the base, and those
+[merged weights](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged) are the checkpoint.
 
 ## Results
 
@@ -300,6 +301,11 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served
 The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
 from a clean copy of the repository.
 
+vLLM also serves the [adapter](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning) beside the
+base model, with `--enable-lora --max-lora-rank 256`. On an H200 it scores 0.838 and 0.834 with seed 0, against
+0.837 and 0.831 for the merged weights. On an 80 GB H100 that server stops at startup, because the base and the
+LoRA buffers leave no memory for the cache.
+
 ## Third-party materials
 
 - Halo 1.3.0 and its images, for training, merging, serving and the eval loop.
@@ -311,7 +317,7 @@ from a clean copy of the repository.
 
 | Platform | What ran there | How much |
 |---|---|---|
-| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $176 of the $230 credit, on H200 |
+| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $179 of the $230 credit, on H200 and H100 |
 | Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
 | White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 282 saved episodes checked, and a few rate-limit tests, on the promo credit |
 | OpenRouter | The API model baselines and the base model's general check | $2.71 |
