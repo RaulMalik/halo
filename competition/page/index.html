@@ -66,7 +66,8 @@ teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environm
 0.838, to 0.828 on sites it never saw in training, and to 0.840 on fresh scenarios I made after the model was
 fixed. The result is one LoRA adapter of 276 MB on the original model.</p>
 <p>I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
-flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones.</p>
+flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones. The model that
+run trained lies between two runs that used the environment's own record, in score and in rule-breaking plans.</p>
 <h2>Why this task</h2>
 <p>Radio planning is a search over which sites to build, where each antenna points and how much power it uses. A
 planner today runs an optimiser that calls a ray-tracing simulator hundreds or thousands of times. A model that
@@ -519,16 +520,18 @@ rules enforced from the scenario's record.</p>
 <figure id="arms"></figure>
 <p>What I take from it:</p>
 <ul>
-<li>White Circle's verdicts were right. In the White Circle arm's 1,152 training episodes, it flagged 39 of
-the 40 submitted plans that broke a rule, and at most 1 of the 1,110 that did not. It gave a verdict on every
-episode.</li>
-<li>The arm trained. With White Circle as its only source of the rules, the model went from 61 rule-breaking
-plans in 1,200 to 22.</li>
-<li>The evals do not separate the arms. After one run per arm the record stood at 13 against 31 for no check,
-and Fisher's exact test gave p = 0.009. Then I repeated the record arm with another training seed, and it
-ended at 31, the same as no check. The training seed moves the count as much as the check does. With both
-runs pooled the record arm breaks a rule in 44 of 2,400 episodes (1.8%), White Circle in 22 of 1,200 (1.8%)
-and no check in 31 of 1,200 (2.6%), and p = 0.14 for the record against no check.</li>
+<li>White Circle can stand in for the record. In its arm's 1,152 training episodes it flagged 39 of the 40
+submitted plans that broke a rule, and at most 1 of the 1,110 that did not, so the arm trained on nearly the
+reward the record would have given. It gave a verdict on every episode.</li>
+<li>The model it trained matches the ones the record trained. I ran the record arm twice, with two training
+seeds, and the White Circle arm lies between those two runs on every measure: 0.803 on held-out between
+0.797 and 0.813, 0.784 on novel sites between 0.781 and 0.792, and 22 rule-breaking plans between 13 and 31.
+All three started from 61.</li>
+<li>The evals do not show that a check in the reward matters within 24 steps. After one run per arm the record
+stood at 13 against 31 for no check, and Fisher's exact test gave p = 0.009. The second record run ended at
+31, the same as no check, so the training seed moves the count as much as the check does. With both runs
+pooled the record arm breaks a rule in 44 of 2,400 episodes (1.8%), White Circle in 22 of 1,200 (1.8%) and
+no check in 31 of 1,200 (2.6%), and p = 0.14 for the record against no check.</li>
 <li>During training the checked arms do sit below the unchecked one. Over the 1,152 training episodes of a run,
 the submitted plan broke a rule in 36 and 35 for the two record runs, 40 for White Circle and 58 with no check.</li>
 <li>GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.</li>

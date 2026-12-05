@@ -25,7 +25,8 @@ second is Halo's async GRPO on the environment's reward, started from the merged
 adapters are folded into one LoRA adapter on the original model (`ranplan/combine_adapters.py`); the checkpoint is
 that adapter merged into the base. A second route with more supervised data reaches the same held-out score. In a
 three-arm experiment White Circle's policies replace the scenario's own record as the reward's check of the
-client's restrictions (`ranplan/whitecircle_check.py`).
+client's restrictions (`ranplan/whitecircle_check.py`), and the model that arm trains lies between two runs
+that use the record.
 Scenario generation, classical baselines, a search that starts from the model's plans (`ranplan/warm_start.py`),
 the eval command, a general check for regressions and the launchers are in `ranplan/`.
 
