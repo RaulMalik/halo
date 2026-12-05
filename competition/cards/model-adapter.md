@@ -43,8 +43,8 @@ eval ran three times on each model, with seeds 0, 1 and 2.
 The novel-site split offers only sites the model never saw in training. Over the 3,600 episodes of its three
 evals the trained model breaks a client restriction 5 times, and the base model 72 times.
 
-On 200 fresh scenarios, made from an unused random stream after the model was fixed, it scores 0.840 ± 0.004
-with seed 0 and breaks no restriction. The base model scores 0.578 ± 0.010.
+On 200 fresh scenarios, made from an unused random stream after the model was fixed, it scores 0.840 ± 0.005
+with seed 0 and breaks no restriction. The base model scores 0.578 ± 0.014.
 
 A classical search that starts from the model's six runs scores 0.918 after 30 simulator runs on the held-out
 split, against 0.846 for the same search started by greedy.

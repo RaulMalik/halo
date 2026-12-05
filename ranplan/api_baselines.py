@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .report import GRADE_KEY, is_lost, mean, read_episodes, standard_error
+from .report import GRADE_KEY, is_lost, mean, read_episodes, summarise
 
 logger = logging.getLogger(__name__)
 
@@ -31,32 +31,29 @@ def named_folders(items: list[str]) -> dict[str, Path]:
 
 
 def model_row(episodes: list[dict[str, Any]], ours: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    """One API model's score over the episodes it completed, and each of our models' mean reward over every
-    episode of the same scenarios."""
+    """One API model's score over the episodes it completed, and each of our models' score over every episode of
+    the same scenarios, all by the eval summary's own rule."""
     completed = [episode for episode in episodes if not is_lost(episode)]
     scenarios = {episode["index"] for episode in completed}
-    rewards = [episode["reward"] for episode in completed]
-    grades = [episode["info"][GRADE_KEY] for episode in completed]
+    summary = summarise(completed)
     reasons = Counter(str(episode.get("generation_error"))[:REASON_LENGTH] for episode in episodes if is_lost(episode))
     return {
         "episodes": len(episodes),
         "completed": len(completed),
         "lost": dict(reasons),
-        "score": mean(rewards),
-        "score_stderr": standard_error(rewards),
-        "violated": sum(bool(grade["violations"]) for grade in grades),
+        "score": summary["score"],
+        "score_stderr": summary["score_stderr"],
+        "violated": sum(bool(episode["info"][GRADE_KEY]["violations"]) for episode in completed),
         "completion_tokens_per_episode": round(mean([episode["stats"]["completion_tokens"] for episode in completed])),
         "same_scenarios": {
-            name: _score(
-                [episode["reward"] for episode in own if episode["index"] in scenarios and not is_lost(episode)]
-            )
-            for name, own in ours.items()
+            name: _score([episode for episode in own if episode["index"] in scenarios]) for name, own in ours.items()
         },
     }
 
 
-def _score(rewards: list[float]) -> dict[str, Any]:
-    return {"episodes": len(rewards), "score": mean(rewards), "score_stderr": standard_error(rewards)}
+def _score(episodes: list[dict[str, Any]]) -> dict[str, Any]:
+    summary = summarise(episodes)
+    return {key: summary[key] for key in ("episodes", "score", "score_stderr")}
 
 
 def parse_args() -> argparse.Namespace:

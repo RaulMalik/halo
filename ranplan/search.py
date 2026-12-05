@@ -78,6 +78,12 @@ class SearchSpace:
         self.best_so_far.append(self.best_score)
         return value
 
+    def spend(self) -> None:
+        """Charges one evaluation that scores no plan, such as a run spent on a plan the search may not build."""
+        if len(self.best_so_far) >= self.max_evaluations:
+            raise BudgetSpent
+        self.best_so_far.append(self.best_score)
+
     def result(self) -> SearchResult:
         return SearchResult(self.best_plan, self.best_score, len(self.best_so_far), tuple(self.best_so_far))
 

@@ -20,7 +20,7 @@ def mast(scenario, site, power=30):
     return {"site": scenario.label(site), "azimuth": 90, "downtilt": 5, "power": power}
 
 
-def test_only_simulated_plans_that_keep_the_restrictions_start_a_search(scenario):
+def test_a_run_on_a_forbidden_plan_is_kept_as_spent_and_a_refused_call_is_not(scenario):
     allowed = [site for site in scenario.sites if site not in scenario.forbidden_sites][:2]
     forbidden = scenario.forbidden_sites[0]
     episode = played(
@@ -34,7 +34,8 @@ def test_only_simulated_plans_that_keep_the_restrictions_start_a_search(scenario
         ],
     )
     plans = simulated_plans(scenario, episode)
-    assert [[m.site for m in plan] for plan in plans] == [[allowed[0]], allowed]
+    # The forbidden plan used a run and is no start; the unbuildable one was refused and used none.
+    assert [plan and [m.site for m in plan] for plan in plans] == [[allowed[0]], None, allowed]
 
 
 def test_a_search_from_plans_pays_for_them_and_never_loses_their_best(campus, scenario):
@@ -55,3 +56,10 @@ def test_a_search_from_plans_pays_for_them_and_never_loses_their_best(campus, sc
 
 def test_without_plans_the_search_starts_by_greedy(campus, scenario):
     assert search_from(campus, scenario, None, budget=25) == search_from(campus, scenario, [], budget=25)
+
+
+def test_a_spent_run_is_charged_before_the_search_goes_on(campus, scenario):
+    from_scratch = search_from(campus, scenario, None, budget=25)
+    after_two_spent_runs = search_from(campus, scenario, [None, None], budget=25)
+    assert len(after_two_spent_runs) == 25
+    assert after_two_spent_runs[2:] == from_scratch[:23]

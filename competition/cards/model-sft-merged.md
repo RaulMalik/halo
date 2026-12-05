@@ -38,8 +38,8 @@ enforced.
 
 | Model | Held-out | Novel sites | Breaks a restriction |
 |---|---|---|---|
-| `google/gemma-4-26B-A4B-it` | 0.582 ± 0.010 | 0.576 ± 0.010 | 2.5% / 2.2% |
-| This model | 0.755 ± 0.008 | 0.743 ± 0.009 | 5.0% / 5.2% |
+| `google/gemma-4-26B-A4B-it` | 0.582 ± 0.014 | 0.576 ± 0.014 | 2.5% / 2.2% |
+| This model | 0.755 ± 0.009 | 0.743 ± 0.010 | 5.0% / 5.2% |
 
 It breaks a client restriction twice as often as the base model. The teacher never breaks one, so nothing in
 the supervised rows shows the cost. The GRPO stage removes most of these.

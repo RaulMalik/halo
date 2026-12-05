@@ -113,25 +113,26 @@ Two runs share no sampling seed.
 | Novel sites | Base Gemma 4 26B-A4B | 0.578 | 0.584 | 0.573 | **0.579** |
 | Novel sites | Reported adapter | 0.831 | 0.826 | 0.825 | **0.828** |
 
-The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
-of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.
+A standard error on this page is taken over scenarios, because the three episodes of a scenario are not
+independent. For one eval it is about 0.005 for the adapter and 0.013 for the base. Over the 3,600 episodes of
+its three evals the adapter breaks a restriction 5 times, and the base model 72 times.
 
 I picked the route and the checkpoint with the held-out scores in front of me. So after the model and every
 number above were fixed, I made 200 fresh scenarios from a random stream that nothing else had used, and ran the
-eval on them once, with seed 0. The adapter scores 0.840 ± 0.004 and breaks no restriction. The base model scores
-0.578 ± 0.010 and breaks one in 14 of 600 episodes.
+eval on them once, with seed 0. The adapter scores 0.840 ± 0.005 and breaks no restriction. The base model scores
+0.578 ± 0.014 and breaks one in 14 of 600 episodes.
 
 The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
 standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.
 
 | Model | Held-out | Novel sites | Breaks a restriction |
 |---|---|---|---|
-| Base Gemma 4 26B-A4B | 0.582 ± 0.010 | 0.576 ± 0.010 | 2.5% / 2.2% |
-| GRPO from base, 200 steps | 0.700 | 0.717 | 2.8% / 1.3% |
-| Supervised, 16,000 rows | 0.755 ± 0.008 | 0.743 ± 0.009 | 5.0% / 5.2% |
-| then GRPO, 24 steps | 0.813 ± 0.005 | 0.792 ± 0.006 | 1.0% / 1.2% |
-| then GRPO, 36 more steps | 0.831 ± 0.005 | 0.819 ± 0.004 | 0.8% / 0.2% |
-| The same three stages as one adapter | 0.834 ± 0.004 | 0.825 ± 0.004 | 0.3% / 0.3% |
+| Base Gemma 4 26B-A4B | 0.582 ± 0.014 | 0.576 ± 0.014 | 2.5% / 2.2% |
+| GRPO from base, 200 steps | 0.700 ± 0.010 | 0.717 ± 0.010 | 2.8% / 1.3% |
+| Supervised, 16,000 rows | 0.755 ± 0.009 | 0.743 ± 0.010 | 5.0% / 5.2% |
+| then GRPO, 24 steps | 0.813 ± 0.006 | 0.792 ± 0.007 | 1.0% / 1.2% |
+| then GRPO, 36 more steps | 0.831 ± 0.006 | 0.819 ± 0.006 | 0.8% / 0.2% |
+| The same three stages as one adapter | 0.834 ± 0.006 | 0.825 ± 0.006 | 0.3% / 0.3% |
 
 The novel-site split offers only sites the model never saw in training, and the gain holds there.
 
@@ -153,10 +154,10 @@ reported adapter on the scenarios that model completed, three episodes each, fro
 
 | Model | Score | Reported adapter, same scenarios | Completion tokens per episode |
 |---|---|---|---|
-| `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 0.839 ± 0.006 | 595 |
-| `anthropic/claude-haiku-5.5` | 0.738 ± 0.018 | 0.841 ± 0.005 | 2,410 |
-| `qwen/qwen4-35b-a3b` | 0.735 ± 0.014 | 0.841 ± 0.005 | 6,028 |
-| `deepseek/deepseek-v4.1-flash` | 0.733 ± 0.016 | 0.841 ± 0.005 | 10,681 |
+| `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 0.839 ± 0.008 | 595 |
+| `anthropic/claude-haiku-5.5` | 0.738 ± 0.018 | 0.841 ± 0.007 | 2,410 |
+| `qwen/qwen4-35b-a3b` | 0.735 ± 0.014 | 0.841 ± 0.007 | 6,028 |
+| `deepseek/deepseek-v4.1-flash` | 0.733 ± 0.016 | 0.841 ± 0.007 | 10,681 |
 
 The adapter uses 529 completion tokens per episode on these scenarios. Scenario by scenario it is level with
 `gpt-6.2-sol`, ahead by 0.017 ± 0.011, and ahead of the other three by 0.10 or more. The API models ran with
@@ -169,7 +170,8 @@ has none either: its provider refused the requests of an episode whose model tur
 A planner with more than six runs would not stop at the model's plan. So I gave a classical search the plans the
 model ran through the simulator in an episode, and let it go on: coordinate descent from the best of them, then
 a genetic search seeded with all of them (`ranplan/warm_start.py`). The comparison is the same search started by
-greedy. A budget counts every simulator run, the model's own included.
+greedy. A budget counts every simulator run, the model's own included, and a run the model spent on a forbidden
+plan as well.
 
 <!-- figure: warm -->
 
@@ -178,7 +180,7 @@ greedy. A budget counts every simulator run, the model's own included.
 | Started by greedy | 0.065 | 0.317 | 0.846 | 0.909 | 0.930 | 0.959 |
 | Started from the trained model's runs | 0.887 | 0.901 | 0.918 | 0.929 | 0.935 | 0.966 |
 | The same, with greedy after the descent | 0.887 | 0.901 | 0.918 | 0.929 | 0.940 | 0.971 |
-| Started from the base model's runs | 0.655 | 0.673 | 0.728 | 0.789 | 0.829 | 0.951 |
+| Started from the base model's runs | 0.654 | 0.673 | 0.728 | 0.789 | 0.829 | 0.951 |
 
 These are the 200 held-out scenarios, with the first episode of each from the seed-0 evals. The scores carry no
 charge per run, as in the search table above, so the 0.887 at six runs is the best plan the model simulated, where
@@ -202,8 +204,8 @@ scenarios. Then one GRPO run of 36 steps.
 
 | Model | Held-out | Novel sites | Breaks a restriction |
 |---|---|---|---|
-| Supervised, 40,000 rows | 0.806 ± 0.006 | 0.777 ± 0.007 | 1.5% / 2.8% |
-| then GRPO, 36 steps | 0.831 ± 0.005 | 0.810 ± 0.006 | 0.8% / 1.7% |
+| Supervised, 40,000 rows | 0.806 ± 0.007 | 0.777 ± 0.008 | 1.5% / 2.8% |
+| then GRPO, 36 steps | 0.831 ± 0.006 | 0.810 ± 0.006 | 0.8% / 1.7% |
 
 Two runs that differ in data, seed and number of steps both reach 0.831 on held-out, the first route measured
 before its adapters were folded into one. I report the first route because it scores higher on novel sites and
@@ -252,9 +254,9 @@ reward of 0.
 
 | The reward checks the rules with | Held-out | Novel sites | Plans that break a rule, of 1,200 |
 |---|---|---|---|
-| Nothing | 0.793 ± 0.007 | 0.788 ± 0.007 | 31 |
-| White Circle's verdict | 0.803 ± 0.006 | 0.784 ± 0.006 | 22 |
-| The scenario's own record | 0.813 ± 0.005 | 0.792 ± 0.006 | 13 |
+| Nothing | 0.793 ± 0.008 | 0.788 ± 0.008 | 31 |
+| White Circle's verdict | 0.803 ± 0.007 | 0.784 ± 0.008 | 22 |
+| The scenario's own record | 0.813 ± 0.006 | 0.792 ± 0.007 | 13 |
 
 The supervised model they start from breaks a rule in 61 of 1,200 episodes. All scores are measured with the
 rules enforced from the scenario's record.

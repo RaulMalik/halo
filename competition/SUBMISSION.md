@@ -21,10 +21,11 @@ one with `submit`. The reward is the demand satisfied under a validated link bud
 (0) and a reference optimiser (1), and a plan that breaks a client restriction scores 0. Gemma 4 26B-A4B is trained
 on it with LoRA and reasoning off, in two stages. The first is Halo's SFT on episodes of a search teacher
 (`ranplan/expert.py`), which simulates the best plan of each of six sets of sites and submits the best one. The
-second is Halo's async GRPO on the environment's reward, started from the merged supervised model. The stages' adapters are folded into one LoRA
-adapter on the original model (`ranplan/combine_adapters.py`); the checkpoint is that adapter merged into the base. A second route with more
-supervised data reaches the same held-out score. In a three-arm experiment White Circle's policies replace the
-scenario's own record as the reward's check of the client's restrictions (`ranplan/whitecircle_check.py`).
+second is Halo's async GRPO on the environment's reward, started from the merged supervised model. The stages'
+adapters are folded into one LoRA adapter on the original model (`ranplan/combine_adapters.py`); the checkpoint is
+that adapter merged into the base. A second route with more supervised data reaches the same held-out score. In a
+three-arm experiment White Circle's policies replace the scenario's own record as the reward's check of the
+client's restrictions (`ranplan/whitecircle_check.py`).
 Scenario generation, classical baselines, a search that starts from the model's plans (`ranplan/warm_start.py`),
 the eval command, a general check for regressions and the launchers are in `ranplan/`.
 

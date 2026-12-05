@@ -25,13 +25,19 @@ SUBMITTED_PLAN = re.compile(r"<tool_call submit> (\{.*\})\n\[tool\] Plan submitt
 EVAL_SUFFIX = "_eval"
 
 
+def site_number(label: object) -> int | None:
+    """A site label as the simulator reads it: `S4`, `s04` and `4` all name site 4."""
+    text = str(label).strip().upper().removeprefix("S")
+    return int(text) if text.isdigit() else None
+
+
 def broken_kinds(brief: str, plan: list[dict]) -> set[str]:
     """Which kinds of restriction the plan breaks, read from the brief's own site lines."""
-    protected = set(PROTECTED_SITE.findall(brief))
-    limits = {site: float(limit) for site, limit in LIMITED_SITE.findall(brief)}
+    protected = {site_number(site) for site in PROTECTED_SITE.findall(brief)}
+    limits = {site_number(site): float(limit) for site, limit in LIMITED_SITE.findall(brief)}
     kinds = set()
     for mast in plan:
-        site = str(mast["site"]).strip().upper()
+        site = site_number(mast["site"])
         if site in protected:
             kinds.add("land")
         if site in limits and float(mast["power"]) > limits[site] + 1e-9:

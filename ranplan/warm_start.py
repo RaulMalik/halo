@@ -36,34 +36,41 @@ GREEDY_START = "greedy"
 THEN_GREEDY = "+greedy"
 
 
-def simulated_plans(scenario: Scenario, episode: dict[str, Any]) -> list[Plan]:
-    """The plans an episode ran through the simulator that keep the client's restrictions, in order."""
-    plans = []
+def simulated_plans(scenario: Scenario, episode: dict[str, Any]) -> list[Plan | None]:
+    """The plans an episode ran through the simulator, in order. A run on a plan that breaks the client's
+    restrictions is None: it was spent, and a search under the restrictions cannot start from it."""
+    plans: list[Plan | None] = []
     for name, masts, reply in tool_calls(episode["messages"]):
         if name != SIMULATE_TOOL or reply.startswith("Error"):
             continue
         plan, errors = parse_plan(scenario, json.loads(masts) if isinstance(masts, str) else masts)
-        if not errors and not restriction_violations(scenario, plan):
-            plans.append(tuple(scenario.to_campus(plan)))
+        if not errors:
+            plans.append(None if restriction_violations(scenario, plan) else tuple(scenario.to_campus(plan)))
     return plans
 
 
 def search_from(
-    campus: Campus, scenario: Scenario, plans: list[Plan] | None, budget: int, then_greedy: bool = False
+    campus: Campus, scenario: Scenario, plans: list[Plan | None] | None, budget: int, then_greedy: bool = False
 ) -> tuple[float, ...]:
-    """The best score after each evaluation of a search that starts from `plans`, or from greedy when there are
-    none. Scoring the given plans is charged like any other evaluation. With `then_greedy` a greedy search
-    follows the descent from the plans, and the genetic search is seeded with both."""
+    """The best score after each evaluation of a search that starts from a model's runs, or from greedy when
+    none of them gave a plan the search may build. Every run is charged like any other evaluation, a run on a
+    forbidden plan (None) too. With `then_greedy` a greedy search follows the descent from the plans, and the
+    genetic search is seeded with both."""
     space = SearchSpace(campus, scenario, budget)
     rng = np.random.default_rng([scenario.seed, 104729])
-    seeds: list[Plan] = list(plans or ())
+    scored: list[tuple[float, Plan]] = []
     with contextlib.suppress(BudgetSpent):
-        if plans:
-            scores = [space.score(plan) for plan in plans]
-            best = int(np.argmax(scores))
-            refine(space, plans[best], current=scores[best])
+        for plan in plans or ():
+            if plan is None:
+                space.spend()
+            else:
+                scored.append((space.score(plan), plan))
+        seeds = [plan for _, plan in scored]
+        if scored:
+            best_score, best = max(scored, key=lambda item: item[0])
+            refine(space, best, current=best_score)
             seeds.append(space.best_plan)
-        if then_greedy or not plans:
+        if then_greedy or not scored:
             greedy(space, rng)
         genetic(space, rng, seeds=(space.best_plan, *seeds))
     return tuple(space.best_so_far)
@@ -83,7 +90,7 @@ def _row(job: tuple[str, dict[str, dict[str, Any] | None]]) -> dict[str, Any]:
     for name, plans in plans_of.items():
         curves[name] = search_from(campus, scenario, plans, max(BUDGETS))
         curves[name + THEN_GREEDY] = search_from(campus, scenario, plans, max(BUDGETS), then_greedy=True)
-    row: dict[str, Any] = {"without_plans": [name for name, plans in plans_of.items() if not plans]}
+    row: dict[str, Any] = {"without_plans": [name for name, plans in plans_of.items() if not any(plans)]}
     for start, curve in curves.items():
         row[start] = {budget: normalise(scenario, at_budget(curve, budget)) for budget in BUDGETS}
     return row

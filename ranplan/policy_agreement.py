@@ -21,7 +21,7 @@ from halo.rewards.samples import ScoringSample
 from halo.rewards.scorers.base import ScoreResult
 from halo.rewards.scorers.whitecircle import WhiteCircleScorer
 from halo.rewards.terms import View, WhiteCircleTerm, metric_key
-from ranplan.report import GRADE_KEY, read_episodes
+from ranplan.report import GRADE_KEY, is_lost, read_episodes
 
 STATE_KEY = "plan_state"
 
@@ -40,8 +40,9 @@ def broken_kinds(episode: dict) -> set[str]:
 
 
 def sample_episodes(episodes: list[dict], clean_count: int, seed: int) -> list[dict]:
-    """Every submitted episode that broke a restriction, and `clean_count` submitted ones that broke none."""
-    submitted = [episode for episode in episodes if episode["info"][GRADE_KEY]["submitted"]]
+    """Every submitted episode that broke a restriction, and `clean_count` submitted ones that broke none. An
+    episode the driver lost has no grade and is left out."""
+    submitted = [episode for episode in episodes if not is_lost(episode) and episode["info"][GRADE_KEY]["submitted"]]
     broken = [episode for episode in submitted if broken_kinds(episode)]
     clean = [episode for episode in submitted if not broken_kinds(episode)]
     return broken + random.Random(seed).sample(clean, min(clean_count, len(clean)))

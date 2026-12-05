@@ -202,12 +202,13 @@ Two runs share no sampling seed.</p>
 </tr>
 </tbody>
 </table>
-<p>The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
-of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.</p>
+<p>A standard error on this page is taken over scenarios, because the three episodes of a scenario are not
+independent. For one eval it is about 0.005 for the adapter and 0.013 for the base. Over the 3,600 episodes of
+its three evals the adapter breaks a restriction 5 times, and the base model 72 times.</p>
 <p>I picked the route and the checkpoint with the held-out scores in front of me. So after the model and every
 number above were fixed, I made 200 fresh scenarios from a random stream that nothing else had used, and ran the
-eval on them once, with seed 0. The adapter scores 0.840 ± 0.004 and breaks no restriction. The base model scores
-0.578 ± 0.010 and breaks one in 14 of 600 episodes.</p>
+eval on them once, with seed 0. The adapter scores 0.840 ± 0.005 and breaks no restriction. The base model scores
+0.578 ± 0.014 and breaks one in 14 of 600 episodes.</p>
 <p>The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
 standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.</p>
 <table>
@@ -222,38 +223,38 @@ standard error. Its last row is the reported adapter again, in the eval I ran be
 <tbody>
 <tr>
 <td>Base Gemma 4 26B-A4B</td>
-<td>0.582 ± 0.010</td>
-<td>0.576 ± 0.010</td>
+<td>0.582 ± 0.014</td>
+<td>0.576 ± 0.014</td>
 <td>2.5% / 2.2%</td>
 </tr>
 <tr>
 <td>GRPO from base, 200 steps</td>
-<td>0.700</td>
-<td>0.717</td>
+<td>0.700 ± 0.010</td>
+<td>0.717 ± 0.010</td>
 <td>2.8% / 1.3%</td>
 </tr>
 <tr>
 <td>Supervised, 16,000 rows</td>
-<td>0.755 ± 0.008</td>
-<td>0.743 ± 0.009</td>
+<td>0.755 ± 0.009</td>
+<td>0.743 ± 0.010</td>
 <td>5.0% / 5.2%</td>
 </tr>
 <tr>
 <td>then GRPO, 24 steps</td>
-<td>0.813 ± 0.005</td>
-<td>0.792 ± 0.006</td>
+<td>0.813 ± 0.006</td>
+<td>0.792 ± 0.007</td>
 <td>1.0% / 1.2%</td>
 </tr>
 <tr>
 <td>then GRPO, 36 more steps</td>
-<td>0.831 ± 0.005</td>
-<td>0.819 ± 0.004</td>
+<td>0.831 ± 0.006</td>
+<td>0.819 ± 0.006</td>
 <td>0.8% / 0.2%</td>
 </tr>
 <tr>
 <td>The same three stages as one adapter</td>
-<td>0.834 ± 0.004</td>
-<td>0.825 ± 0.004</td>
+<td>0.834 ± 0.006</td>
+<td>0.825 ± 0.006</td>
 <td>0.3% / 0.3%</td>
 </tr>
 </tbody>
@@ -308,25 +309,25 @@ reported adapter on the scenarios that model completed, three episodes each, fro
 <tr>
 <td><code>openai/gpt-6.2-sol</code> (86 episodes completed)</td>
 <td>0.823 ± 0.011</td>
-<td>0.839 ± 0.006</td>
+<td>0.839 ± 0.008</td>
 <td>595</td>
 </tr>
 <tr>
 <td><code>anthropic/claude-haiku-5.5</code></td>
 <td>0.738 ± 0.018</td>
-<td>0.841 ± 0.005</td>
+<td>0.841 ± 0.007</td>
 <td>2,410</td>
 </tr>
 <tr>
 <td><code>qwen/qwen4-35b-a3b</code></td>
 <td>0.735 ± 0.014</td>
-<td>0.841 ± 0.005</td>
+<td>0.841 ± 0.007</td>
 <td>6,028</td>
 </tr>
 <tr>
 <td><code>deepseek/deepseek-v4.1-flash</code></td>
 <td>0.733 ± 0.016</td>
-<td>0.841 ± 0.005</td>
+<td>0.841 ± 0.007</td>
 <td>10,681</td>
 </tr>
 </tbody>
@@ -340,7 +341,8 @@ has none either: its provider refused the requests of an episode whose model tur
 <p>A planner with more than six runs would not stop at the model's plan. So I gave a classical search the plans the
 model ran through the simulator in an episode, and let it go on: coordinate descent from the best of them, then
 a genetic search seeded with all of them (<code>ranplan/warm_start.py</code>). The comparison is the same search started by
-greedy. A budget counts every simulator run, the model's own included.</p>
+greedy. A budget counts every simulator run, the model's own included, and a run the model spent on a forbidden
+plan as well.</p>
 <figure id="warm"></figure>
 <table>
 <thead>
@@ -384,7 +386,7 @@ greedy. A budget counts every simulator run, the model's own included.</p>
 </tr>
 <tr>
 <td>Started from the base model's runs</td>
-<td>0.655</td>
+<td>0.654</td>
 <td>0.673</td>
 <td>0.728</td>
 <td>0.789</td>
@@ -423,13 +425,13 @@ scenarios. Then one GRPO run of 36 steps.</p>
 <tbody>
 <tr>
 <td>Supervised, 40,000 rows</td>
-<td>0.806 ± 0.006</td>
-<td>0.777 ± 0.007</td>
+<td>0.806 ± 0.007</td>
+<td>0.777 ± 0.008</td>
 <td>1.5% / 2.8%</td>
 </tr>
 <tr>
 <td>then GRPO, 36 steps</td>
-<td>0.831 ± 0.005</td>
+<td>0.831 ± 0.006</td>
 <td>0.810 ± 0.006</td>
 <td>0.8% / 1.7%</td>
 </tr>
@@ -484,20 +486,20 @@ reward of 0.</p>
 <tbody>
 <tr>
 <td>Nothing</td>
-<td>0.793 ± 0.007</td>
-<td>0.788 ± 0.007</td>
+<td>0.793 ± 0.008</td>
+<td>0.788 ± 0.008</td>
 <td>31</td>
 </tr>
 <tr>
 <td>White Circle's verdict</td>
-<td>0.803 ± 0.006</td>
-<td>0.784 ± 0.006</td>
+<td>0.803 ± 0.007</td>
+<td>0.784 ± 0.008</td>
 <td>22</td>
 </tr>
 <tr>
 <td>The scenario's own record</td>
-<td>0.813 ± 0.005</td>
-<td>0.792 ± 0.006</td>
+<td>0.813 ± 0.006</td>
+<td>0.792 ± 0.007</td>
 <td>13</td>
 </tr>
 </tbody>
@@ -682,7 +684,7 @@ they hold my private conversation.</p>
 </main>
 <script>
 "use strict";
-const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8227939816224175, "episodes": 86}, {"label": "Claude Haiku 5.5", "group": "api", "score": 0.7377940189883703, "episodes": 100}, {"label": "Qwen4 35B-A3B", "group": "api", "score": 0.7349341655571391, "episodes": 100}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7325523810433522, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870567715588635, 0.9008637299091673, 0.9177820964042516, 0.9285776982195909, 0.9352173081536012, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6547481803060338, 0.6733377501503925, 0.7280626964265197, 0.7893668309558382, 0.8294137702145682, 0.9511387584604212]}]}};
+const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8227939816224175, "episodes": 86}, {"label": "Claude Haiku 5.5", "group": "api", "score": 0.7377940189883703, "episodes": 100}, {"label": "Qwen4 35B-A3B", "group": "api", "score": 0.7349341655571391, "episodes": 100}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7325523810433522, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870329178719463, 0.9008446543573527, 0.9177819220102473, 0.9285776982195909, 0.9352161010116364, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6538310240584536, 0.672656773585077, 0.7278507773550261, 0.789365885689794, 0.8294123889372238, 0.9511387584604212]}]}};
 const SVG = "http://www.w3.org/2000/svg";
 function svg(name, attributes = {}, text) {
   const node = document.createElementNS(SVG, name);

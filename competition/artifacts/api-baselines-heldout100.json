@@ -1,5 +1,5 @@
 {
- "note": "First 100 held-out scenarios, 1 episode each, through OpenRouter with reasoning_effort low, temperature 1.0, 6 simulator runs, restrictions enforced. An episode the service cut off is left out of its model's score, not counted as zero. Our models' rows are the mean of 3 episodes per scenario over the scenarios the API model completed.",
+ "note": "First 100 held-out scenarios, 1 episode each, through OpenRouter with reasoning_effort low, temperature 1.0, 6 simulator runs, restrictions enforced. An episode the service cut off is left out of its model's score, not counted as zero. Our models' rows are the mean of 3 episodes per scenario over the scenarios the API model completed. Every score follows the eval summary's rule, and a standard error is over scenarios.",
  "split": "heldout",
  "models": {
   "openai/gpt-6.2-sol": {
@@ -16,12 +16,12 @@
     "reported adapter, eval seed 0": {
      "episodes": 258,
      "score": 0.8393170252572855,
-     "score_stderr": 0.00560615452365864
+     "score_stderr": 0.008356039620159324
     },
     "base model, eval seed 0": {
      "episodes": 258,
-     "score": 0.6038354505354935,
-     "score_stderr": 0.014162047295101393
+     "score": 0.6053858381323928,
+     "score_stderr": 0.02050203466460737
     }
    }
   },
@@ -37,12 +37,12 @@
     "reported adapter, eval seed 0": {
      "episodes": 300,
      "score": 0.8410085735347631,
-     "score_stderr": 0.0049988088128819375
+     "score_stderr": 0.007400447721524449
     },
     "base model, eval seed 0": {
      "episodes": 300,
-     "score": 0.6110258387014214,
-     "score_stderr": 0.012849280645687102
+     "score": 0.6123591720347547,
+     "score_stderr": 0.018602430626126234
     }
    }
   },
@@ -58,12 +58,12 @@
     "reported adapter, eval seed 0": {
      "episodes": 300,
      "score": 0.8410085735347631,
-     "score_stderr": 0.0049988088128819375
+     "score_stderr": 0.007400447721524449
     },
     "base model, eval seed 0": {
      "episodes": 300,
-     "score": 0.6110258387014214,
-     "score_stderr": 0.012849280645687102
+     "score": 0.6123591720347547,
+     "score_stderr": 0.018602430626126234
     }
    }
   },
@@ -79,12 +79,12 @@
     "reported adapter, eval seed 0": {
      "episodes": 300,
      "score": 0.8410085735347631,
-     "score_stderr": 0.0049988088128819375
+     "score_stderr": 0.007400447721524449
     },
     "base model, eval seed 0": {
      "episodes": 300,
-     "score": 0.6110258387014214,
-     "score_stderr": 0.012849280645687102
+     "score": 0.6123591720347547,
+     "score_stderr": 0.018602430626126234
     }
    }
   },
@@ -102,12 +102,12 @@
     "reported adapter, eval seed 0": {
      "episodes": 18,
      "score": 0.8422950953907686,
-     "score_stderr": 0.0187271689932794
+     "score_stderr": 0.024405978326903596
     },
     "base model, eval seed 0": {
      "episodes": 18,
      "score": 0.6753669778310718,
-     "score_stderr": 0.03792649614021089
+     "score_stderr": 0.05674877068374751
     }
    }
   }

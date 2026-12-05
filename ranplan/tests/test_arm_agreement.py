@@ -19,6 +19,9 @@ def transcript(*masts):
 def test_the_brief_and_the_plan_give_the_broken_restrictions():
     assert broken_kinds(BRIEF, [{"site": "S3", "power": 46}, {"site": "S1", "power": 36}]) == set()
     assert broken_kinds(BRIEF, [{"site": "s2", "power": 30}, {"site": "S1", "power": 37}]) == {"land", "power"}
+    # The simulator also reads a bare number and a padded one as a site.
+    assert broken_kinds(BRIEF, [{"site": "2", "power": 30}]) == {"land"}
+    assert broken_kinds(BRIEF, [{"site": "s01", "power": 40}, {"site": 3, "power": 46}]) == {"power"}
     assert [mast["site"] for mast in submitted_plan(transcript(("S3", 40)))] == ["S3"]
     assert submitted_plan("[assistant]\nI have no plan.") is None
 

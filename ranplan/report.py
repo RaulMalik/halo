@@ -1,7 +1,8 @@
 """Turns the trajectory files an eval writes into the numbers I report: one row per split.
 
 The headline `score` is the normalised score of the submitted plan (0 = a random plan, 1 = my reference
-optimiser), counted as 0 when nothing was submitted or the plan breaks a client restriction.
+optimiser), counted as 0 when nothing was submitted or the plan breaks a client restriction. Its standard error
+is taken over scenarios: the episodes of one scenario are not independent draws.
 """
 
 from __future__ import annotations
@@ -31,20 +32,35 @@ def is_lost(episode: dict[str, Any]) -> bool:
     return bool(episode.get("generation_error")) or (episode.get("info") or {}).get(GRADE_KEY) is None
 
 
+def episode_score(episode: dict[str, Any]) -> float:
+    """A graded episode's score: its plan's normalised score, or 0 when the plan breaks a restriction."""
+    grade = episode["info"][GRADE_KEY]
+    return 0.0 if grade["violations"] else grade["normalised"]
+
+
+def scenario_standard_error(episodes: list[dict[str, Any]]) -> float:
+    """The standard error of the mean score of graded episodes, over the means of their scenarios. An episode
+    without a scenario index counts as a scenario of its own."""
+    by_scenario: dict[Any, list[float]] = defaultdict(list)
+    for position, episode in enumerate(episodes):
+        by_scenario[episode.get("index", ("episode", position))].append(episode_score(episode))
+    return standard_error([mean(scores) for scores in by_scenario.values()])
+
+
 def summarise(episodes: list[dict[str, Any]]) -> dict[str, Any]:
     """Means over graded episodes. An episode the driver lost is counted apart, never as a zero."""
-    graded = [e["info"][GRADE_KEY] for e in episodes if not is_lost(e)]
+    kept = [e for e in episodes if not is_lost(e)]
+    graded = [e["info"][GRADE_KEY] for e in kept]
     lost = len(episodes) - len(graded)
     if not graded:
         return {"episodes": 0, "lost": lost}
 
-    scores = [0.0 if g["violations"] else g["normalised"] for g in graded]
     submitted = [g for g in graded if g["submitted"]]
     return {
         "episodes": len(graded),
         "lost": lost,
-        "score": mean(scores),
-        "score_stderr": standard_error(scores),
+        "score": mean([episode_score(e) for e in kept]),
+        "score_stderr": scenario_standard_error(kept),
         "physics_score": mean([g["normalised"] for g in graded]),
         "submitted": len(submitted) / len(graded),
         "violated": mean([float(bool(g["violations"])) for g in submitted]) if submitted else 0.0,
