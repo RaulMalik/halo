@@ -68,8 +68,12 @@ No language model wrote any of the data.
 | Novel-site scenarios | 200 | only the 20 sites no other split offers |
 | Fresh scenarios | 200 | the same 79 sites, a random stream nothing else uses |
 
-No prompt of the training scenarios appears in an eval split. The scenarios share one campus and one brief
-format, so two briefs can look alike while their sites, demand and restrictions differ.
+The scenarios share one campus and one brief format, so I measured how close the eval splits come to the
+training scenarios (`ranplan/overlap.py`), against all 32,000 of both routes. No eval scenario repeats a training
+prompt, a training scenario's set of candidate sites, or its sites with its restrictions. The nearest training
+scenario shares a median of 43% of a held-out scenario's sites and at most 54%; a novel-site scenario shares
+none. Outside the ten lines of the template, a held-out brief shares a median of 12% of its lines with the
+nearest training brief, and at most 55%.
 
 A teacher episode is what the reference search knows, replayed through the two tools. The search scores a median
 of 362 sets of sites per scenario. The teacher simulates the best plan of each of the six best sets, in random

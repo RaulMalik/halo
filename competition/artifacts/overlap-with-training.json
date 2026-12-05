@@ -1,0 +1,50 @@
+{
+  "heldout": {
+    "scenarios": 200,
+    "training_scenarios": 32000,
+    "same_prompt": 0,
+    "same_site_set": 0,
+    "same_sites_restrictions_and_mast_limit": 0,
+    "nearest_site_set_jaccard": {
+      "median": 0.42857142857142855,
+      "max": 0.5357142857142857
+    },
+    "nearest_brief_shared_lines": {
+      "median": 0.11764705882352941,
+      "max": 0.5517241379310345
+    },
+    "template_lines": 10
+  },
+  "novel": {
+    "scenarios": 200,
+    "training_scenarios": 32000,
+    "same_prompt": 0,
+    "same_site_set": 0,
+    "same_sites_restrictions_and_mast_limit": 0,
+    "nearest_site_set_jaccard": {
+      "median": 0.0,
+      "max": 0.0
+    },
+    "nearest_brief_shared_lines": {
+      "median": 0.125,
+      "max": 0.5161290322580645
+    },
+    "template_lines": 10
+  },
+  "fresh": {
+    "scenarios": 200,
+    "training_scenarios": 32000,
+    "same_prompt": 0,
+    "same_site_set": 0,
+    "same_sites_restrictions_and_mast_limit": 0,
+    "nearest_site_set_jaccard": {
+      "median": 0.42857142857142855,
+      "max": 0.5833333333333334
+    },
+    "nearest_brief_shared_lines": {
+      "median": 0.1111111111111111,
+      "max": 0.5
+    },
+    "template_lines": 10
+  }
+}
