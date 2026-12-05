@@ -21,8 +21,8 @@ from the model's six runs leads the same search from scratch by 0.072 at 30 runs
 
 The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
 teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environment's own reward take it to
-0.838, and to 0.828 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original
-model.
+0.838, to 0.828 on sites it never saw in training, and to 0.840 on fresh scenarios I made after the model was
+fixed. The result is one LoRA adapter of 276 MB on the original model.
 
 I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones.
@@ -68,7 +68,7 @@ No language model wrote any of the data.
 | Novel-site scenarios | 200 | only the 20 sites no other split offers |
 | Fresh scenarios | 200 | the same 79 sites, a random stream nothing else uses |
 
-No prompt of the training scenarios appears in either eval split. The scenarios share one campus and one brief
+No prompt of the training scenarios appears in an eval split. The scenarios share one campus and one brief
 format, so two briefs can look alike while their sites, demand and restrictions differ.
 
 A teacher episode is what the reference search knows, replayed through the two tools. The search scores a median
@@ -269,7 +269,7 @@ What I take from it:
   no check. Only the record against no check is clear, at p = 0.009.
 - GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.
 
-Two things I learned about the integration:
+Three things I learned about the integration:
 
 - Halo's `whitecircle` reward term sends a batch's episodes together. Over the account's limit of checks a
   second, the API answers 200 with failed events, which the SDK's retries do not see, and the term leaves those
@@ -280,8 +280,8 @@ Two things I learned about the integration:
   rule-breaking plans and 7 of 80 legal ones on December 3, and 59 of 61 and 0 of 80 on December 4. I do not know
   what changed on White Circle's side. The training arm ran on December 4.
 - On December 5 I checked 472 episodes of the base model's seeded evals, a model I had not tried the policies
-  on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land,
-  and none of the 400 legal ones.
+  on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land, and none of the
+  400 legal ones.
 
 ## General check
 
@@ -368,7 +368,7 @@ LoRA buffers leave no memory for the cache.
 
 | Platform | What ran there | How much |
 |---|---|---|
-| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $179 of the $230 credit, on H200 and H100 |
+| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $182 of the $230 credit, on H200 and H100 |
 | Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
 | White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 754 saved episodes checked, and a few rate-limit tests, on the promo credit |
 | OpenRouter | Six API models as baselines, of which four completed, and the base model's general check | $5.61 |

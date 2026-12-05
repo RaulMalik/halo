@@ -63,8 +63,8 @@ model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811.
 from the model's six runs leads the same search from scratch by 0.072 at 30 runs.</p>
 <p>The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
 teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environment's own reward take it to
-0.838, and to 0.828 on sites it never saw in training. The result is one LoRA adapter of 276 MB on the original
-model.</p>
+0.838, to 0.828 on sites it never saw in training, and to 0.840 on fresh scenarios I made after the model was
+fixed. The result is one LoRA adapter of 276 MB on the original model.</p>
 <p>I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones.</p>
 <h2>Why this task</h2>
@@ -127,7 +127,7 @@ of my reference search (1). A plan that breaks a restriction gets 0.</p>
 </tr>
 </tbody>
 </table>
-<p>No prompt of the training scenarios appears in either eval split. The scenarios share one campus and one brief
+<p>No prompt of the training scenarios appears in an eval split. The scenarios share one campus and one brief
 format, so two briefs can look alike while their sites, demand and restrictions differ.</p>
 <p>A teacher episode is what the reference search knows, replayed through the two tools. The search scores a median
 of 362 sets of sites per scenario. The teacher simulates the best plan of each of the six best sets, in random
@@ -513,7 +513,7 @@ and ended at 22 and 13. Fisher's exact test gives p = 0.17 for that gap, and p =
 no check. Only the record against no check is clear, at p = 0.009.</li>
 <li>GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.</li>
 </ul>
-<p>Two things I learned about the integration:</p>
+<p>Three things I learned about the integration:</p>
 <ul>
 <li>Halo's <code>whitecircle</code> reward term sends a batch's episodes together. Over the account's limit of checks a
 second, the API answers 200 with failed events, which the SDK's retries do not see, and the term leaves those
@@ -524,8 +524,8 @@ all got a verdict in 35 seconds.</li>
 rule-breaking plans and 7 of 80 legal ones on December 3, and 59 of 61 and 0 of 80 on December 4. I do not know
 what changed on White Circle's side. The training arm ran on December 4.</li>
 <li>On December 5 I checked 472 episodes of the base model's seeded evals, a model I had not tried the policies
-on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land,
-and none of the 400 legal ones.</li>
+on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land, and none of the
+400 legal ones.</li>
 </ul>
 <h2>General check</h2>
 <p><code>ranplan/general_check.py</code> puts 100 GSM8K problems, 200 MMLU questions, 20 instructions with a checkable form
@@ -647,7 +647,7 @@ LoRA buffers leave no memory for the cache.</p>
 <tr>
 <td>Modal</td>
 <td>The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (<code>ranplan/modal_grpo.py</code>)</td>
-<td>about $179 of the $230 credit, on H200 and H100</td>
+<td>about $182 of the $230 credit, on H200 and H100</td>
 </tr>
 <tr>
 <td>Hugging Face</td>
