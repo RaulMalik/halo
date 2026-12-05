@@ -66,6 +66,7 @@ No language model wrote any of the data.
 | Teacher episodes | 16,000 | `ranplan/expert.py` on those scenarios |
 | Held-out scenarios | 200 | the same 79 sites, a separate random stream |
 | Novel-site scenarios | 200 | only the 20 sites no other split offers |
+| Fresh scenarios | 200 | the same 79 sites, a random stream nothing else uses |
 
 No prompt of the training scenarios appears in either eval split. The scenarios share one campus and one brief
 format, so two briefs can look alike while their sites, demand and restrictions differ.
@@ -110,6 +111,11 @@ Two runs share no sampling seed.
 
 The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
 of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.
+
+I picked the route and the checkpoint with the held-out scores in front of me. So after the model and every
+number above were fixed, I made 200 fresh scenarios from a random stream that nothing else had used, and ran the
+eval on them once, with seed 0. The adapter scores 0.840 ± 0.004 and breaks no restriction. The base model scores
+0.578 ± 0.010 and breaks one in 14 of 600 episodes.
 
 The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
 standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.
@@ -265,6 +271,9 @@ Two things I learned about the integration:
 - The same policy texts gave different agreement on two days. On 141 saved episodes they flagged 41 of 61
   rule-breaking plans and 7 of 80 legal ones on December 3, and 59 of 61 and 0 of 80 on December 4. I do not know
   what changed on White Circle's side. The training arm ran on December 4.
+- On December 5 I checked 472 episodes of the base model's seeded evals, a model I had not tried the policies
+  on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land,
+  and none of the 400 legal ones.
 
 ## General check
 
@@ -323,6 +332,9 @@ vllm serve <model> --port 8000 --dtype auto --moe-backend triton --return-tokens
     --tool-call-parser gemma4 --reasoning-parser gemma4 \
     --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name <served model name>
 
+# fresh scenarios nobody has seen, for the eval's --data folder and --splits fresh
+python -m ranplan.generate --split fresh --count 200 --first-seed 200 --out <folder>/fresh.jsonl
+
 # eval, in Halo's image with the checkout at /workspace, for the base model and the trained one
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served model name> --seed <seed> \
     --data zerocopyeng/mast-planning-scenarios \
@@ -350,7 +362,7 @@ LoRA buffers leave no memory for the cache.
 |---|---|---|
 | Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $179 of the $230 credit, on H200 and H100 |
 | Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
-| White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 282 saved episodes checked, and a few rate-limit tests, on the promo credit |
+| White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 754 saved episodes checked, and a few rate-limit tests, on the promo credit |
 | OpenRouter | The API model baselines and the base model's general check | $2.71 |
 
 Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and

@@ -120,6 +120,11 @@ of my reference search (1). A plan that breaks a restriction gets 0.</p>
 <td>200</td>
 <td>only the 20 sites no other split offers</td>
 </tr>
+<tr>
+<td>Fresh scenarios</td>
+<td>200</td>
+<td>the same 79 sites, a random stream nothing else uses</td>
+</tr>
 </tbody>
 </table>
 <p>No prompt of the training scenarios appears in either eval split. The scenarios share one campus and one brief
@@ -195,6 +200,10 @@ Two runs share no sampling seed.</p>
 </table>
 <p>The standard error of one eval is about 0.004 for the adapter and 0.010 for the base. Over the 3,600 episodes
 of its three evals the adapter breaks a restriction 5 times, and the base model 72 times.</p>
+<p>I picked the route and the checkpoint with the held-out scores in front of me. So after the model and every
+number above were fixed, I made 200 fresh scenarios from a random stream that nothing else had used, and ran the
+eval on them once, with seed 0. The adapter scores 0.840 ± 0.004 and breaks no restriction. The base model scores
+0.578 ± 0.010 and breaks one in 14 of 600 episodes.</p>
 <p>The table below follows the training. Each of its rows is one eval without a seed, and the spread is one
 standard error. Its last row is the reported adapter again, in the eval I ran before the seeded ones.</p>
 <table>
@@ -498,6 +507,9 @@ all got a verdict in 35 seconds.</li>
 <li>The same policy texts gave different agreement on two days. On 141 saved episodes they flagged 41 of 61
 rule-breaking plans and 7 of 80 legal ones on December 3, and 59 of 61 and 0 of 80 on December 4. I do not know
 what changed on White Circle's side. The training arm ran on December 4.</li>
+<li>On December 5 I checked 472 episodes of the base model's seeded evals, a model I had not tried the policies
+on. They flagged all 72 rule-breaking plans, 69 over a power limit and 3 on protected land,
+and none of the 400 legal ones.</li>
 </ul>
 <h2>General check</h2>
 <p><code>ranplan/general_check.py</code> puts 100 GSM8K problems, 200 MMLU questions, 20 instructions with a checkable form
@@ -585,6 +597,9 @@ vllm serve &lt;model&gt; --port 8000 --dtype auto --moe-backend triton --return-
     --tool-call-parser gemma4 --reasoning-parser gemma4 \
     --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name &lt;served model name&gt;
 
+# fresh scenarios nobody has seen, for the eval's --data folder and --splits fresh
+python -m ranplan.generate --split fresh --count 200 --first-seed 200 --out &lt;folder&gt;/fresh.jsonl
+
 # eval, in Halo's image with the checkout at /workspace, for the base model and the trained one
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model &lt;served model name&gt; --seed &lt;seed&gt; \
     --data zerocopyeng/mast-planning-scenarios \
@@ -626,7 +641,7 @@ LoRA buffers leave no memory for the cache.</p>
 <tr>
 <td>White Circle</td>
 <td>Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record</td>
-<td>1,152 training episodes and 282 saved episodes checked, and a few rate-limit tests, on the promo credit</td>
+<td>1,152 training episodes and 754 saved episodes checked, and a few rate-limit tests, on the promo credit</td>
 </tr>
 <tr>
 <td>OpenRouter</td>

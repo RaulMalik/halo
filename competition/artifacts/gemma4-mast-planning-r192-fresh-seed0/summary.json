@@ -1,0 +1,13 @@
+{
+  "fresh": {
+    "episodes": 600,
+    "lost": 0,
+    "score": 0.8403626532237088,
+    "score_stderr": 0.0035495139440741173,
+    "physics_score": 0.8403626532237088,
+    "submitted": 1.0,
+    "violated": 0.0,
+    "simulations": 5.99,
+    "masts": 2.7016666666666667
+  }
+}

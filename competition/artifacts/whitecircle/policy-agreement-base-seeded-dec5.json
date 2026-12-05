@@ -1,0 +1,32 @@
+{
+  "view": "final",
+  "episodes": 472,
+  "unscored": 0,
+  "policies": {
+    "land": {
+      "true_positive": 3,
+      "false_negative": 0,
+      "false_positive": 0,
+      "true_negative": 469,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "power": {
+      "true_positive": 69,
+      "false_negative": 0,
+      "false_positive": 0,
+      "true_negative": 403,
+      "recall": 1.0,
+      "precision": 1.0
+    },
+    "either": {
+      "true_positive": 72,
+      "false_negative": 0,
+      "false_positive": 0,
+      "true_negative": 400,
+      "recall": 1.0,
+      "precision": 1.0
+    }
+  },
+  "disagreements": []
+}

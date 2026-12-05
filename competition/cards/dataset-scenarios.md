@@ -17,6 +17,8 @@ configs:
     path: heldout.jsonl
   - split: novel
     path: novel.jsonl
+  - split: fresh
+    path: fresh.jsonl
 ---
 
 # Mast planning scenarios
@@ -45,6 +47,7 @@ and the code is in [RaulMalik/halo](https://github.com/RaulMalik/halo) under `ra
 | `train` | 2,000 | Drawn from 79 of the 99 candidate sites |
 | `heldout` | 200 | The same 79 sites, from a separate random stream |
 | `novel` | 200 | Only the 20 sites that `train` and `heldout` never offer |
+| `fresh` | 200 | The same 79 sites, from a random stream nothing else uses |
 
 No prompt appears in more than one split.
 
@@ -58,6 +61,11 @@ were built from them. None of their prompts is in `heldout` or `novel`.
 is in `heldout` or `novel` either.
 
 The eval command reads `heldout` and `novel`. GRPO trains on `train`, and never on the other two.
+
+I made `fresh` on December 5, after the model and every number from `heldout` and `novel` were fixed, and ran one
+eval on it. More scenarios nobody has seen come from
+`python -m ranplan.generate --split fresh --count 200 --first-seed 200 --out <file>`, with any first seed from
+200 up.
 
 ## How it was made
 

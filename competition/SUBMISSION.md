@@ -40,6 +40,7 @@ The adapter is the sum of supervised run `gemma4-sft-v2`, step 733, and GRPO run
   0.5742 to 0.8362.
 - novel sites, mean of the three seeds: 0.5787 to 0.8276. Seeds 0, 1 and 2: 0.5782 to 0.8313, 0.5844 to 0.8265
   and 0.5735 to 0.8250.
+- fresh scenarios, 200 from an unused random stream made after the model was fixed, seed 0: 0.5778 to 0.8404.
 
 The manifest also holds twelve points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253
 novel sites), each training stage, the second route and GRPO from the base model.
