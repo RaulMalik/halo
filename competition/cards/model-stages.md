@@ -26,6 +26,7 @@ rebuilt. Each adapter has rank 64 on the attention projections of the language m
 | `route1/1-sft` | Supervised, 16,000 teacher rows, 733 steps | the base model | 0.755 | 0.743 |
 | `route1/2-grpo-24` | GRPO, 24 steps | the base with `route1/1-sft` merged | 0.813 | 0.792 |
 | `route1/3-grpo-36` | GRPO, 36 steps | the base with both adapters above merged | 0.831 | 0.819 |
+| `route1/2-grpo-24-seed1` | GRPO, 24 steps, a repeat of `route1/2-grpo-24` with training seed 1 | the base with `route1/1-sft` merged | 0.797 | 0.781 |
 | `route2/1-sft` | Supervised, 40,000 teacher rows, 1,292 steps | the base model | 0.806 | 0.777 |
 | `route2/2-grpo-36` | GRPO, 36 steps | the base with `route2/1-sft` merged | 0.831 | 0.810 |
 | `restrictions/whitecircle-24` | GRPO, 24 steps, White Circle checks the client's rules | the base with `route1/1-sft` merged | 0.803 | 0.784 |
@@ -52,4 +53,5 @@ path the merged model had on my Modal Volume, or the repository it was copied to
 
 The code, the recipes and the eval command are in the competition repository,
 [RaulMalik/halo](https://github.com/RaulMalik/halo), under `ranplan/`. `route1/2-grpo-24` is the arm of the
-restriction experiment in which the scenario's own record checks the rules.
+restriction experiment in which the scenario's own record checks the rules, and `route1/2-grpo-24-seed1` repeats
+it. The repeat is not part of the reported adapter.

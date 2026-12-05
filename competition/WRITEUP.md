@@ -139,6 +139,11 @@ The novel-site split offers only sites the model never saw in training, and the 
 The last two rows are the same training served two ways: as a chain of three merges, and as one adapter merged
 once. Their scores differ by less than two standard errors.
 
+I ran the 24-step GRPO stage a second time with another training seed, 1 in place of the trainer's default of
+42. That run scores 0.797 ± 0.007 on held-out and 0.781 ± 0.008 on novel sites, and breaks a restriction in 2.5%
+and 2.7% of episodes. So the training seed alone moves this stage by 0.017 on held-out. The reported model
+continues from the first run.
+
 <!-- figure: runs -->
 
 Classical search on the same held-out scenarios, by the number of simulator runs:
@@ -232,7 +237,7 @@ I compared each model's simulated plans with the reference search on 48 held-out
   rank to 22 before any GRPO, and to 8 after it.
 
 GRPO from the base model needed 200 steps to reach 0.700. Started from the supervised model, 24 steps added
-0.058 and 36 more added 0.018.
+0.058 with one training seed and 0.042 with the other, and 36 more added 0.018.
 
 ### What did not work
 
@@ -257,6 +262,7 @@ reward of 0.
 | Nothing | 0.793 ± 0.008 | 0.788 ± 0.008 | 31 |
 | White Circle's verdict | 0.803 ± 0.007 | 0.784 ± 0.008 | 22 |
 | The scenario's own record | 0.813 ± 0.006 | 0.792 ± 0.007 | 13 |
+| The scenario's own record, second training seed | 0.797 ± 0.007 | 0.781 ± 0.008 | 31 |
 
 The supervised model they start from breaks a rule in 61 of 1,200 episodes. All scores are measured with the
 rules enforced from the scenario's record.
@@ -270,9 +276,13 @@ What I take from it:
   episode.
 - The arm trained. With White Circle as its only source of the rules, the model went from 61 rule-breaking
   plans in 1,200 to 22.
-- One run per arm does not separate White Circle from the record. The two arms saw nearly the same reward,
-  and ended at 22 and 13. Fisher's exact test gives p = 0.17 for that gap, and p = 0.27 between White Circle and
-  no check. Only the record against no check is clear, at p = 0.009.
+- The evals do not separate the arms. After one run per arm the record stood at 13 against 31 for no check,
+  and Fisher's exact test gave p = 0.009. Then I repeated the record arm with another training seed, and it
+  ended at 31, the same as no check. The training seed moves the count as much as the check does. With both
+  runs pooled the record arm breaks a rule in 44 of 2,400 episodes (1.8%), White Circle in 22 of 1,200 (1.8%)
+  and no check in 31 of 1,200 (2.6%), and p = 0.14 for the record against no check.
+- During training the checked arms do sit below the unchecked one. Over the 1,152 training episodes of a run,
+  the submitted plan broke a rule in 36 and 35 for the two record runs, 40 for White Circle and 58 with no check.
 - GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.
 
 Three things I learned about the integration:
@@ -306,8 +316,12 @@ With thinking off, as the planner is trained and scored, the two match.
 
 ## Limits
 
-- One training seed per run. The two routes are the only repeat, and they differ in more than the seed.
-- The restriction experiment has one run per arm, and 24 steps did not separate White Circle from the record.
+- One training seed per run, except the 24-step GRPO stage, which I ran twice. Its two seeds differ by 0.017 on
+  held-out and by 18 rule-breaking plans in 1,200, so a gap of that size between two single runs in this
+  writeup is not established. The reported model's own score is measured, on three eval seeds and on fresh
+  scenarios.
+- The restriction experiment did not show that a check in the reward lowers violations in the evals. The
+  White Circle and unchecked arms have one run each.
 - The reported model still breaks a restriction in 5 of 3,600 episodes: four power limits and one mast on
   protected land.
 - A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half

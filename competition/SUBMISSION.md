@@ -43,8 +43,9 @@ The adapter is the sum of supervised run `gemma4-sft-v2`, step 733, and GRPO run
   and 0.5735 to 0.8250.
 - fresh scenarios, 200 from an unused random stream made after the model was fixed, seed 0: 0.5778 to 0.8404.
 
-The manifest also holds twelve points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253
-novel sites), each training stage, the second route and GRPO from the base model.
+The manifest also holds fourteen points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253
+novel sites), each training stage, a repeat of the 24-step GRPO stage with another training seed, the second
+route and GRPO from the base model.
 
 The summaries behind these numbers are in `competition/artifacts/`.
 
@@ -69,10 +70,10 @@ minutes for both eval splits.
 
 ## Limits
 
-One training seed for each run; the second route is the only repeat and differs in more than the seed. The
-restriction experiment has one run per arm. Over 1,200 eval episodes each, 13 plans break a restriction with the
-scenario's record as the check, 22 with White Circle and 31 with no check, from 61 before. Twenty-four steps did
-not separate the White Circle arm from the other two. The reported model still breaks a restriction in 5 of the
+One training seed for each run, except the 24-step GRPO stage, which ran twice: 0.8134 and 0.7966 on held-out.
+Over 1,200 eval episodes each, 13 and 31 plans break a restriction in those two runs, which check with the
+scenario's record, 22 with White Circle and 31 with no check, from 61 before. So the restriction experiment does
+not separate its arms in the evals. The reported model still breaks a restriction in 5 of the
 3,600 episodes of its three seeded evals. A greedy search with 60 simulator runs scores 0.908, above the model.
 There is no post on X. On the general check (`ranplan/general_check.py`) the reported model matches base with
 thinking off. With thinking on, both often reason to the 2,048-token cap and return no answer; the counts are in
