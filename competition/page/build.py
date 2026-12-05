@@ -27,7 +27,12 @@ PLANNERS = (
     ("Supervised only", ("gemma4-sft-v2",), "stage"),
     ("Supervised, then 60 GRPO steps", tuple(f"gemma4-mast-planning-r192-seed{seed}" for seed in EVAL_SEEDS), "ours"),
 )
-API_MODELS = {"openai/gpt-6.2-sol": "gpt-6.2-sol", "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash"}
+API_MODELS = {
+    "openai/gpt-6.2-sol": "gpt-6.2-sol",
+    "anthropic/claude-haiku-5.5": "Claude Haiku 5.5",
+    "qwen/qwen4-35b-a3b": "Qwen4 35B-A3B",
+    "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash",
+}
 SEARCH_NAMES = {"random": "best of random plans", "genetic": "genetic algorithm", "greedy": "greedy search"}
 # The arms of the restriction experiment: what checks the client's restrictions in the reward, and the run.
 ARMS = (

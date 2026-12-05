@@ -144,13 +144,21 @@ Classical search on the same held-out scenarios, by the number of simulator runs
 | Genetic algorithm | | 0.811 | 0.947 |
 | Greedy search | | 0.908 | 0.932 |
 
-API models on the first 100 held-out scenarios, one episode each, through OpenRouter:
+API models on the first 100 held-out scenarios, one episode each, through OpenRouter. The third column is the
+reported adapter on the scenarios that model completed, three episodes each, from the seed-0 eval:
 
-| Model | Score | Completion tokens per episode |
-|---|---|---|
-| Gemma 4 after both stages (3 episodes per scenario, same 86 scenarios) | 0.832 ± 0.007 | 540 |
-| `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 595 |
-| `deepseek/deepseek-v4.1-flash` with reasoning | 0.733 ± 0.016 | 10,681 |
+| Model | Score | Reported adapter, same scenarios | Completion tokens per episode |
+|---|---|---|---|
+| `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 0.839 ± 0.006 | 595 |
+| `anthropic/claude-haiku-5.5` | 0.738 ± 0.018 | 0.841 ± 0.005 | 2,410 |
+| `qwen/qwen4-35b-a3b` | 0.735 ± 0.014 | 0.841 ± 0.005 | 6,028 |
+| `deepseek/deepseek-v4.1-flash` | 0.733 ± 0.016 | 0.841 ± 0.005 | 10,681 |
+
+The adapter uses 529 completion tokens per episode on these scenarios. Scenario by scenario it is level with
+`gpt-6.2-sol`, ahead by 0.017 ± 0.011, and ahead of the other three by 0.10 or more. The API models ran with
+their reasoning set to low, and none broke a restriction. OpenRouter's rate limit for new accounts cut off 14
+episodes of `gpt-6.2-sol` and 94 of `z-ai/glm-5.4`, which therefore has no row. `mistralai/mistral-large-4-0`
+has none either: its provider refused the requests of an episode whose model turn was empty.
 
 ### A search that starts from the model
 
@@ -363,11 +371,11 @@ LoRA buffers leave no memory for the cache.
 | Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $179 of the $230 credit, on H200 and H100 |
 | Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
 | White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 754 saved episodes checked, and a few rate-limit tests, on the promo credit |
-| OpenRouter | The API model baselines and the base model's general check | $2.71 |
+| OpenRouter | Six API models as baselines, of which four completed, and the base model's general check | $5.61 |
 
 Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
 bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle
-reads the client's rules as text, which is the form a real client gives them in. OpenRouter gave me two API
+reads the client's rules as text, which is the form a real client gives them in. OpenRouter put the API
 models behind the one endpoint format my eval command already speaks.
 
 ## How agents were used

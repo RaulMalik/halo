@@ -1,29 +1,115 @@
 {
-  "note": "First 100 heldout scenarios, 1 episode each, through OpenRouter with reasoning_effort low, temperature 1.0, 6 simulator runs, restrictions enforced. An episode cut off by the service's rate limit is left out of its model's score, not counted as zero. The Gemma rows are the mean of 3 episodes per scenario over the same scenarios the API model completed.",
-  "models": {
-    "openai/gpt-6.2-sol": {
-      "episodes": 100,
-      "completed": 86,
-      "rate_limited": 14,
-      "score": 0.8228,
-      "score_stderr": 0.0107,
-      "completion_tokens_per_episode": 595,
-      "same_scenarios": {
-        "google/gemma-4-26B-A4B-it, reasoning off": 0.5802,
-        "gemma4-main-v1 step 200, reasoning off": 0.7021
-      }
+ "note": "First 100 held-out scenarios, 1 episode each, through OpenRouter with reasoning_effort low, temperature 1.0, 6 simulator runs, restrictions enforced. An episode the service cut off is left out of its model's score, not counted as zero. Our models' rows are the mean of 3 episodes per scenario over the scenarios the API model completed.",
+ "split": "heldout",
+ "models": {
+  "openai/gpt-6.2-sol": {
+   "episodes": 100,
+   "completed": 86,
+   "lost": {
+    "RateLimitError: Error code: 429 - {'error': {'message': 'Rat": 14
+   },
+   "score": 0.8227939816224175,
+   "score_stderr": 0.010668288948438485,
+   "violated": 0,
+   "completion_tokens_per_episode": 595,
+   "same_scenarios": {
+    "reported adapter, eval seed 0": {
+     "episodes": 258,
+     "score": 0.8393170252572855,
+     "score_stderr": 0.00560615452365864
     },
-    "deepseek/deepseek-v4.1-flash-1017": {
-      "episodes": 100,
-      "completed": 100,
-      "rate_limited": 0,
-      "score": 0.7326,
-      "score_stderr": 0.0162,
-      "completion_tokens_per_episode": 10681,
-      "same_scenarios": {
-        "google/gemma-4-26B-A4B-it, reasoning off": 0.5923,
-        "gemma4-main-v1 step 200, reasoning off": 0.7101
-      }
+    "base model, eval seed 0": {
+     "episodes": 258,
+     "score": 0.6038354505354935,
+     "score_stderr": 0.014162047295101393
     }
+   }
+  },
+  "anthropic/claude-haiku-5.5": {
+   "episodes": 100,
+   "completed": 100,
+   "lost": {},
+   "score": 0.7377940189883703,
+   "score_stderr": 0.01769783207812857,
+   "violated": 0,
+   "completion_tokens_per_episode": 2410,
+   "same_scenarios": {
+    "reported adapter, eval seed 0": {
+     "episodes": 300,
+     "score": 0.8410085735347631,
+     "score_stderr": 0.0049988088128819375
+    },
+    "base model, eval seed 0": {
+     "episodes": 300,
+     "score": 0.6110258387014214,
+     "score_stderr": 0.012849280645687102
+    }
+   }
+  },
+  "qwen/qwen4-35b-a3b": {
+   "episodes": 100,
+   "completed": 100,
+   "lost": {},
+   "score": 0.7349341655571391,
+   "score_stderr": 0.014469116979180964,
+   "violated": 0,
+   "completion_tokens_per_episode": 6028,
+   "same_scenarios": {
+    "reported adapter, eval seed 0": {
+     "episodes": 300,
+     "score": 0.8410085735347631,
+     "score_stderr": 0.0049988088128819375
+    },
+    "base model, eval seed 0": {
+     "episodes": 300,
+     "score": 0.6110258387014214,
+     "score_stderr": 0.012849280645687102
+    }
+   }
+  },
+  "deepseek/deepseek-v4.1-flash-1017": {
+   "episodes": 100,
+   "completed": 100,
+   "lost": {},
+   "score": 0.7325523810433522,
+   "score_stderr": 0.016246999884923723,
+   "violated": 0,
+   "completion_tokens_per_episode": 10681,
+   "same_scenarios": {
+    "reported adapter, eval seed 0": {
+     "episodes": 300,
+     "score": 0.8410085735347631,
+     "score_stderr": 0.0049988088128819375
+    },
+    "base model, eval seed 0": {
+     "episodes": 300,
+     "score": 0.6110258387014214,
+     "score_stderr": 0.012849280645687102
+    }
+   }
+  },
+  "z-ai/glm-5.4": {
+   "episodes": 100,
+   "completed": 6,
+   "lost": {
+    "RateLimitError: Error code: 429 - {'error': {'message': 'Rat": 94
+   },
+   "score": 0.7297627482738768,
+   "score_stderr": 0.05574053424969825,
+   "violated": 0,
+   "completion_tokens_per_episode": 1455,
+   "same_scenarios": {
+    "reported adapter, eval seed 0": {
+     "episodes": 18,
+     "score": 0.8422950953907686,
+     "score_stderr": 0.0187271689932794
+    },
+    "base model, eval seed 0": {
+     "episodes": 18,
+     "score": 0.6753669778310718,
+     "score_stderr": 0.03792649614021089
+    }
+   }
   }
+ }
 }

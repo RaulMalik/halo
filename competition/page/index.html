@@ -289,33 +289,49 @@ once. Their scores differ by less than two standard errors.</p>
 </tr>
 </tbody>
 </table>
-<p>API models on the first 100 held-out scenarios, one episode each, through OpenRouter:</p>
+<p>API models on the first 100 held-out scenarios, one episode each, through OpenRouter. The third column is the
+reported adapter on the scenarios that model completed, three episodes each, from the seed-0 eval:</p>
 <table>
 <thead>
 <tr>
 <th>Model</th>
 <th>Score</th>
+<th>Reported adapter, same scenarios</th>
 <th>Completion tokens per episode</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Gemma 4 after both stages (3 episodes per scenario, same 86 scenarios)</td>
-<td>0.832 ± 0.007</td>
-<td>540</td>
-</tr>
-<tr>
 <td><code>openai/gpt-6.2-sol</code> (86 episodes completed)</td>
 <td>0.823 ± 0.011</td>
+<td>0.839 ± 0.006</td>
 <td>595</td>
 </tr>
 <tr>
-<td><code>deepseek/deepseek-v4.1-flash</code> with reasoning</td>
+<td><code>anthropic/claude-haiku-5.5</code></td>
+<td>0.738 ± 0.018</td>
+<td>0.841 ± 0.005</td>
+<td>2,410</td>
+</tr>
+<tr>
+<td><code>qwen/qwen4-35b-a3b</code></td>
+<td>0.735 ± 0.014</td>
+<td>0.841 ± 0.005</td>
+<td>6,028</td>
+</tr>
+<tr>
+<td><code>deepseek/deepseek-v4.1-flash</code></td>
 <td>0.733 ± 0.016</td>
+<td>0.841 ± 0.005</td>
 <td>10,681</td>
 </tr>
 </tbody>
 </table>
+<p>The adapter uses 529 completion tokens per episode on these scenarios. Scenario by scenario it is level with
+<code>gpt-6.2-sol</code>, ahead by 0.017 ± 0.011, and ahead of the other three by 0.10 or more. The API models ran with
+their reasoning set to low, and none broke a restriction. OpenRouter's rate limit for new accounts cut off 14
+episodes of <code>gpt-6.2-sol</code> and 94 of <code>z-ai/glm-5.4</code>, which therefore has no row. <code>mistralai/mistral-large-4-0</code>
+has none either: its provider refused the requests of an episode whose model turn was empty.</p>
 <h3>A search that starts from the model</h3>
 <p>A planner with more than six runs would not stop at the model's plan. So I gave a classical search the plans the
 model ran through the simulator in an episode, and let it go on: coordinate descent from the best of them, then
@@ -645,14 +661,14 @@ LoRA buffers leave no memory for the cache.</p>
 </tr>
 <tr>
 <td>OpenRouter</td>
-<td>The API model baselines and the base model's general check</td>
-<td>$2.71</td>
+<td>Six API models as baselines, of which four completed, and the base model's general check</td>
+<td>$5.61</td>
 </tr>
 </tbody>
 </table>
 <p>Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
 bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle
-reads the client's rules as text, which is the form a real client gives them in. OpenRouter gave me two API
+reads the client's rules as text, which is the form a real client gives them in. OpenRouter put the API
 models behind the one endpoint format my eval command already speaks.</p>
 <h2>How agents were used</h2>
 <p>I worked with Claude Code (<code>claude-fable-5-2</code>) throughout: it wrote the code in <code>ranplan/</code> with me, launched
@@ -662,7 +678,7 @@ they hold my private conversation.</p>
 </main>
 <script>
 "use strict";
-const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8228, "episodes": 86}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7326, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870567715588635, 0.9008637299091673, 0.9177820964042516, 0.9285776982195909, 0.9352173081536012, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6547481803060338, 0.6733377501503925, 0.7280626964265197, 0.7893668309558382, 0.8294137702145682, 0.9511387584604212]}]}};
+const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8227939816224175, "episodes": 86}, {"label": "Claude Haiku 5.5", "group": "api", "score": 0.7377940189883703, "episodes": 100}, {"label": "Qwen4 35B-A3B", "group": "api", "score": 0.7349341655571391, "episodes": 100}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7325523810433522, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870567715588635, 0.9008637299091673, 0.9177820964042516, 0.9285776982195909, 0.9352173081536012, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6547481803060338, 0.6733377501503925, 0.7280626964265197, 0.7893668309558382, 0.8294137702145682, 0.9511387584604212]}]}};
 const SVG = "http://www.w3.org/2000/svg";
 function svg(name, attributes = {}, text) {
   const node = document.createElementNS(SVG, name);
