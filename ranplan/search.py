@@ -129,9 +129,11 @@ def greedy(space: SearchSpace, rng: np.random.Generator) -> None:
     refine(space, plan)
 
 
-def refine(space: SearchSpace, plan: Plan, rounds: int = 8) -> Plan:
-    """Coordinate descent on each mast's azimuth, downtilt and power, and on dropping a mast."""
-    current = space.score(plan) if plan else -math.inf
+def refine(space: SearchSpace, plan: Plan, rounds: int = 8, current: float | None = None) -> Plan:
+    """Coordinate descent on each mast's azimuth, downtilt and power, and on dropping a mast. `current` is the
+    plan's score when the caller already paid for it; without it the plan is scored first."""
+    if current is None:
+        current = space.score(plan) if plan else -math.inf
     steps = (("azimuth_deg", 15.0), ("downtilt_deg", 2.0), ("power_dbm", 3.0))
     for _ in range(rounds):
         improved = False

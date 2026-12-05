@@ -16,7 +16,8 @@ Team lead: @RaulMalik. Track: `ft-gemma`, model `google/gemma-4-26B-A4B-it`. Whi
 I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
 layouts in a ray-tracing simulator through a tool, and hands one in. It gets six simulator runs. On 200 held-out
 scenarios its plans score 0.838 on a scale where a random plan is 0 and my reference optimiser is 1. The base
-model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811.
+model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811. A classical search that starts
+from the model's six runs leads the same search from scratch by 0.072 at 30 runs.
 
 The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
 teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environment's own reward take it to
@@ -145,6 +146,36 @@ API models on the first 100 held-out scenarios, one episode each, through OpenRo
 | `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 595 |
 | `deepseek/deepseek-v4.1-flash` with reasoning | 0.733 ± 0.016 | 10,681 |
 
+### A search that starts from the model
+
+A planner with more than six runs would not stop at the model's plan. So I gave a classical search the plans the
+model ran through the simulator in an episode, and let it go on: coordinate descent from the best of them, then
+a genetic search seeded with all of them (`ranplan/warm_start.py`). The comparison is the same search started by
+greedy. A budget counts every simulator run, the model's own included.
+
+<!-- figure: warm -->
+
+| Simulator runs | 6 | 12 | 30 | 60 | 120 | 600 |
+|---|---|---|---|---|---|---|
+| Started by greedy | 0.065 | 0.317 | 0.846 | 0.909 | 0.930 | 0.959 |
+| Started from the trained model's runs | 0.887 | 0.901 | 0.918 | 0.929 | 0.935 | 0.966 |
+| The same, with greedy after the descent | 0.887 | 0.901 | 0.918 | 0.929 | 0.940 | 0.971 |
+| Started from the base model's runs | 0.655 | 0.673 | 0.728 | 0.789 | 0.829 | 0.951 |
+
+These are the 200 held-out scenarios, with the first episode of each from the seed-0 evals. The scores carry no
+charge per run, as in the search table above, so the 0.887 at six runs is the best plan the model simulated, where
+the eval's 0.837 is the plan it submitted, less the charge for its runs.
+
+- The trained model's six runs are worth 30 to 60 runs of the search from scratch, which passes 0.887 between
+  those two budgets.
+- On the same scenarios the start from the model leads by 0.072 ± 0.008 at 30 runs and by 0.020 ± 0.006 at 60. At
+  120 runs the two are level.
+- At 600 runs the model's plans still help a search that also runs greedy: 0.971 against 0.959, a lead of
+  0.012 ± 0.002.
+- The base model's runs are a worse start than greedy from 30 runs on, 0.728 against 0.846. Only the trained
+  model's runs are a start worth having.
+- Novel sites show the same: 0.872 at six runs, a lead of 0.060 ± 0.008 at 30 runs and 0.021 ± 0.007 at 60.
+
 ### A second route to the same score
 
 More supervised data and fewer GRPO steps end in the same place. I gave the supervised stage 40,000 rows: the
@@ -259,7 +290,7 @@ With thinking off, as the planner is trained and scored, the two match.
 - A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half
   had the same reward.
 - A greedy search with 60 simulator runs scores 0.908. The model is where a search should start, and it does
-  not replace one.
+  not replace one: from 120 runs on, a search started from the model is level with one started by greedy.
 - One campus. The novel split changes the sites, not the buildings.
 - The reward is a simulator's score. No plan was built or measured in the field.
 

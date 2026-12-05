@@ -144,10 +144,41 @@ function drawArms(figure) {
   figure.replaceChildren(root, caption);
 }
 
+function drawWarm(figure) {
+  const { budgets, starts } = RESULTS.warm;
+  const width = 820, height = 380, left = 56, right = 300, top = 16, bottom = 46;
+  const colours = { ours: "var(--text)", search: "var(--data)", stage: "var(--body)" };
+  const x = (budget) => left + (Math.log(budget) - Math.log(budgets[0])) / (Math.log(budgets.at(-1)) - Math.log(budgets[0])) * (width - left - right);
+  const y = (score) => top + (1 - score) * (height - top - bottom);
+  const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
+                            "aria-label": "Score of a search against its budget of simulator runs, by what the search starts from" });
+  for (let tick = 0; tick <= 1 + 1e-9; tick += 0.2) {
+    root.append(svg("line", { x1: left, x2: width - right, y1: y(tick), y2: y(tick), stroke: "var(--line)" }));
+    root.append(svg("text", { x: left - 10, y: y(tick) + 5, "text-anchor": "end", style: "fill:var(--tertiary)" }, tick.toFixed(1)));
+  }
+  for (const budget of budgets) root.append(svg("text", { x: x(budget), y: height - 22, "text-anchor": "middle" }, String(budget)));
+  root.append(svg("text", { x: (left + width - right) / 2, y: height - 2, "text-anchor": "middle" }, "simulator runs, the model's six included"));
+  const ends = [];
+  for (const start of starts) {
+    const colour = colours[start.group];
+    root.append(svg("polyline", { points: start.scores.map((score, index) => `${x(budgets[index])},${y(score)}`).join(" "), fill: "none",
+                                  stroke: colour, "stroke-width": 1.8, "stroke-linejoin": "round" }));
+    start.scores.forEach((score, index) => root.append(svg("circle", { cx: x(budgets[index]), cy: y(score), r: 3.5, fill: colour })));
+    ends.push({ at: y(start.scores.at(-1)), x: x(budgets.at(-1)) + 12, colour, text: `${start.label}  ${start.scores.at(-1).toFixed(3)}` });
+  }
+  for (const label of spread(ends, 20)) root.append(svg("text", { x: label.x, y: label.at + 5, style: `fill:${label.colour}` }, label.text));
+  const caption = document.createElement("figcaption");
+  caption.textContent = "Score on the 200 held-out scenarios of one search from three starts, by its budget of simulator runs. " +
+    "A start from a model's runs pays for those runs. No run is charged in the score.";
+  figure.replaceChildren(root, caption);
+}
+
 const runs = document.getElementById("runs");
 if (runs) drawRuns(runs);
 const arms = document.getElementById("arms");
 if (arms) drawArms(arms);
+const warm = document.getElementById("warm");
+if (warm) drawWarm(warm);
 document.querySelectorAll("main > table").forEach((table) => {
   const wrap = document.createElement("div");
   wrap.className = "table";

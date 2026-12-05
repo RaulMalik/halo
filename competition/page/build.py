@@ -36,10 +36,17 @@ ARMS = (
     ("nothing", "gemma4-sft2-grpo-unchecked"),
 )
 ARM_BLOCK_STEPS = 6
+# The starts the search figure draws: label, the start's name in the warm-start result, and its group.
+WARM_STARTS = (
+    ("started from the trained model's runs", "trained", "ours"),
+    ("started by greedy", "greedy", "search"),
+    ("started from the base model's runs", "base", "stage"),
+)
 VIOLATED = "outcome/restriction_violated"
 FIGURES = {
     "runs": '<figure id="runs"></figure>',
     "arms": '<figure id="arms"></figure>',
+    "warm": '<figure id="warm"></figure>',
     "replay": '<iframe id="replay" src="replay.html" title="Episodes replayed on the campus map" loading="lazy"></iframe>',
 }
 FIGURE_MARK = re.compile(r"<!-- figure: (\w+) -->")
@@ -77,6 +84,17 @@ def arms() -> dict:
     return {"block_steps": ARM_BLOCK_STEPS, "arms": lines}
 
 
+def warm() -> dict:
+    """Each start's held-out score by the search's budget of simulator runs."""
+    starts = json.loads((ARTIFACTS / f"warm-start-{SPLIT}.json").read_text())["starts"]
+    budgets = sorted(int(budget) for budget in starts[WARM_STARTS[0][1]])
+    lines = [
+        {"label": label, "group": group, "scores": [starts[name][str(budget)]["score"] for budget in budgets]}
+        for label, name, group in WARM_STARTS
+    ]
+    return {"budgets": budgets, "starts": lines}
+
+
 def body() -> tuple[str, str]:
     """The page's title and its content as HTML."""
     text = OTHER_COMMENT.sub("", (COMPETITION / "WRITEUP.md").read_text())
@@ -95,7 +113,7 @@ def main() -> None:
     for mark, value in (
         ("{{title}}", title),
         ("{{content}}", content),
-        ("{{results}}", json.dumps({**results(), "restriction": arms()})),
+        ("{{results}}", json.dumps({**results(), "restriction": arms(), "warm": warm()})),
     ):
         if page.count(mark) != 1:
             raise SystemExit(f"template.html must hold {mark} once")
