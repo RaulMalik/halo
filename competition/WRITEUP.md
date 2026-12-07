@@ -29,7 +29,7 @@ I also trained with White Circle as the only check of the client's rules in the 
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones. The model that
 run trained lies between two runs that used the environment's own record, in score and in rule-breaking plans.
 With no check in the reward at all, 21 of 600 held-out plans still break a rule after 48 GRPO steps, against 5
-of 600 for the checked model.
+of 600 for the checked model after 60.
 
 ## Why this task
 
