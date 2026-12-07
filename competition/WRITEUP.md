@@ -155,21 +155,24 @@ Classical search on the same held-out scenarios, by the number of simulator runs
 | Genetic algorithm | | 0.811 | 0.947 |
 | Greedy search | | 0.908 | 0.932 |
 
-API models on the first 100 held-out scenarios, one episode each, through OpenRouter. The third column is the
-reported adapter on the scenarios that model completed, three episodes each, from the seed-0 eval:
+API models on held-out scenarios, through OpenRouter. `gpt-6.2-sol` is scored over the 377 episodes it
+completed on 189 of the 200 scenarios, in three runs. The other three ran the first 100 scenarios, one episode
+each. The third column is the reported adapter on the scenarios that model completed, three episodes each, from
+the seed-0 eval:
 
 | Model | Score | Reported adapter, same scenarios | Completion tokens per episode |
 |---|---|---|---|
-| `openai/gpt-6.2-sol` (86 episodes completed) | 0.823 ± 0.011 | 0.839 ± 0.008 | 595 |
+| `openai/gpt-6.2-sol` | 0.831 ± 0.006 | 0.838 ± 0.005 | 587 |
 | `anthropic/claude-haiku-5.5` | 0.738 ± 0.018 | 0.841 ± 0.007 | 2,410 |
 | `qwen/qwen4-35b-a3b` | 0.735 ± 0.014 | 0.841 ± 0.007 | 6,028 |
 | `deepseek/deepseek-v4.1-flash` | 0.733 ± 0.016 | 0.841 ± 0.007 | 10,681 |
 
-The adapter uses 529 completion tokens per episode on these scenarios. Scenario by scenario it is level with
-`gpt-6.2-sol`, ahead by 0.017 ± 0.011, and ahead of the other three by 0.10 or more. The API models ran with
-their reasoning set to low, and none broke a restriction. OpenRouter's rate limit for new accounts cut off 14
-episodes of `gpt-6.2-sol` and 94 of `z-ai/glm-5.4`, which therefore has no row. `mistralai/mistral-large-4-0`
-has none either: its provider refused the requests of an episode whose model turn was empty.
+The adapter uses 534 completion tokens per episode on the held-out scenarios. Scenario by scenario it is level
+with `gpt-6.2-sol`: its lead is 0.005 ± 0.006. It is ahead of the other three by 0.10 or more. The API models
+ran with their reasoning set to low, and none broke a restriction. OpenRouter limits a new account to 20
+requests a minute for `gpt-6.2-sol`, which cut off 523 of the 900 episodes I started, and its limit for
+`z-ai/glm-5.4` cut off 94 of 100, so that model has no row. `mistralai/mistral-large-4-0` has none either: its
+provider refused the requests of an episode whose model turn was empty.
 
 ### A search that starts from the model
 
@@ -279,7 +282,7 @@ What I take from it:
   seeds, and the White Circle arm lies between those two runs on every measure: 0.803 on held-out between
   0.797 and 0.813, 0.784 on novel sites between 0.781 and 0.792, and 22 rule-breaking plans between 13 and 31.
   All three started from 61.
-- The evals do not show that a check in the reward matters within 24 steps. After one run per arm the record
+- At 24 steps the evals do not show that a check in the reward matters. After one run per arm the record
   stood at 13 against 31 for no check, and Fisher's exact test gave p = 0.009. The second record run ended at
   31, the same as no check, so the training seed moves the count as much as the check does. With both runs
   pooled the record arm breaks a rule in 44 of 2,400 episodes (1.8%), White Circle in 22 of 1,200 (1.8%) and
@@ -287,6 +290,19 @@ What I take from it:
 - During training the checked arms do sit below the unchecked one. Over the 1,152 training episodes of a run,
   the submitted plan broke a rule in 36 and 35 for the two record runs, 40 for White Circle and 58 with no check.
 - GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.
+
+By 48 steps the check does show. I continued the unchecked arm for 24 more steps. The record arm already had
+its continuation, the last stage of the reported model, which starts from the first record run.
+
+| Steps 25 to 48, the reward checks with | Training episodes that broke a rule, of 1,152 | Held-out plans that break a rule, of 600 |
+|---|---|---|
+| Nothing | 29 | 21, at step 48 |
+| The scenario's own record | 9 | 5, at step 60 |
+
+Fisher's exact test gives p = 0.002 for either column. With no check the held-out count did not fall after
+step 24, where it was 16. That model's plans score 0.835 before the rules are applied and 0.805 ± 0.008 after,
+against 0.831 ± 0.006 for the checked one. This is one run per arm, and the record arm's eval is the one I had,
+at 60 steps: my Modal credit ended before an eval at 48, and before a continuation of the White Circle arm.
 
 Three things I learned about the integration:
 
@@ -326,8 +342,9 @@ With thinking off, as the planner is trained and scored, the two match.
   held-out and by 18 rule-breaking plans in 1,200, so a gap of that size between two single runs in this
   writeup is not established. The reported model's own score is measured, on three eval seeds and on fresh
   scenarios.
-- The restriction experiment did not show that a check in the reward lowers violations in the evals. The
-  White Circle and unchecked arms have one run each.
+- The restriction experiment separates a checked reward from an unchecked one only after 48 steps, with one
+  run per arm there and the record arm's eval taken at 60 steps. At 24 steps the evals do not separate them. The
+  White Circle arm has one run of 24 steps.
 - The reported model still breaks a restriction in 5 of 3,600 episodes: four power limits and one mast on
   protected land.
 - A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half
@@ -394,10 +411,10 @@ LoRA buffers leave no memory for the cache.
 
 | Platform | What ran there | How much |
 |---|---|---|
-| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $182 of the $230 credit, on H200 and H100 |
+| Modal | The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (`ranplan/modal_grpo.py`) | about $227 of the $230 credit, on H200 and H100 |
 | Hugging Face | Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, `h200` each) and the supervised run on the first teacher. Hub: the models, the datasets and this page | about $147 of the $150 credit |
 | White Circle | Two policies for the client's rules, as the reward's only check in one training arm, and measured against the environment's record | 1,152 training episodes and 754 saved episodes checked, and a few rate-limit tests, on the promo credit |
-| OpenRouter | Six API models as baselines, of which four completed, and the base model's general check | $5.61 |
+| OpenRouter | Six API models as baselines, of which four completed, and the base model's general check | $11.83 |
 
 Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
 bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle

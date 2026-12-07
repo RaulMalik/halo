@@ -34,15 +34,17 @@ API_MODELS = {
     "deepseek/deepseek-v4.1-flash-1017": "DeepSeek v4.1 flash",
 }
 SEARCH_NAMES = {"random": "best of random plans", "genetic": "genetic algorithm", "greedy": "greedy search"}
-# The runs of the restriction experiment: what checks the client's restrictions in the reward, the run, and
-# the earlier run it repeats with another training seed, if any.
+# The lines of the restriction experiment: what checks the client's restrictions in the reward, the run and the
+# runs that continue it, and the earlier line it repeats with another training seed, if any.
 ARMS = (
-    ("the scenario's own record", "gemma4-sft2-grpo-v1", None),
-    ("White Circle's verdict", "gemma4-sft2-grpo-whitecircle", None),
-    ("nothing", "gemma4-sft2-grpo-unchecked", None),
-    ("the record, second seed", "gemma4-sft2-grpo-seed1", 0),
+    ("the scenario's own record", ("gemma4-sft2-grpo-v1", "gemma4-sft2-grpo-v2"), None),
+    ("White Circle's verdict", ("gemma4-sft2-grpo-whitecircle",), None),
+    ("nothing", ("gemma4-sft2-grpo-unchecked", "gemma4-sft2-grpo-unchecked-v2"), None),
+    ("the record, second seed", ("gemma4-sft2-grpo-seed1",), 0),
 )
 ARM_BLOCK_STEPS = 6
+# The figure stops where the shortest continued line does.
+ARM_STEPS = 48
 # The starts the search figure draws: label, the start's name in the warm-start result, and its group.
 WARM_STARTS = (
     ("started from the trained model's runs", "trained", "ours"),
@@ -68,7 +70,7 @@ def results() -> dict:
         score = sum(summary["score"] for summary in evals) / len(evals)
         episodes = sum(summary["episodes"] for summary in evals)
         planners.append({"label": label, "group": group, "score": score, "episodes": episodes})
-    api = json.loads((ARTIFACTS / "api-baselines-heldout100.json").read_text())["models"]
+    api = json.loads((ARTIFACTS / "api-baselines-heldout.json").read_text())["models"]
     for model, label in API_MODELS.items():
         planners.append(
             {"label": label, "group": "api", "score": api[model]["score"], "episodes": api[model]["completed"]}
@@ -83,9 +85,12 @@ def results() -> dict:
 def arms() -> dict:
     """Each run's share of training episodes that broke a restriction, as the mean over blocks of steps."""
     lines = []
-    for label, folder, repeats in ARMS:
-        history = json.loads((ARTIFACTS / folder / "trainer_state.json").read_text())["log_history"]
-        steps = [row[VIOLATED] for row in history if VIOLATED in row]
+    for label, folders, repeats in ARMS:
+        steps = []
+        for folder in folders:
+            history = json.loads((ARTIFACTS / folder / "trainer_state.json").read_text())["log_history"]
+            steps += [row[VIOLATED] for row in history if VIOLATED in row]
+        steps = steps[:ARM_STEPS]
         blocks = [steps[start : start + ARM_BLOCK_STEPS] for start in range(0, len(steps), ARM_BLOCK_STEPS)]
         lines.append({"label": label, "repeats": repeats, "rates": [sum(block) / len(block) for block in blocks]})
     return {"block_steps": ARM_BLOCK_STEPS, "arms": lines}

@@ -299,8 +299,10 @@ continues from the first run.</p>
 </tr>
 </tbody>
 </table>
-<p>API models on the first 100 held-out scenarios, one episode each, through OpenRouter. The third column is the
-reported adapter on the scenarios that model completed, three episodes each, from the seed-0 eval:</p>
+<p>API models on held-out scenarios, through OpenRouter. <code>gpt-6.2-sol</code> is scored over the 377 episodes it
+completed on 189 of the 200 scenarios, in three runs. The other three ran the first 100 scenarios, one episode
+each. The third column is the reported adapter on the scenarios that model completed, three episodes each, from
+the seed-0 eval:</p>
 <table>
 <thead>
 <tr>
@@ -312,10 +314,10 @@ reported adapter on the scenarios that model completed, three episodes each, fro
 </thead>
 <tbody>
 <tr>
-<td><code>openai/gpt-6.2-sol</code> (86 episodes completed)</td>
-<td>0.823 ± 0.011</td>
-<td>0.839 ± 0.008</td>
-<td>595</td>
+<td><code>openai/gpt-6.2-sol</code></td>
+<td>0.831 ± 0.006</td>
+<td>0.838 ± 0.005</td>
+<td>587</td>
 </tr>
 <tr>
 <td><code>anthropic/claude-haiku-5.5</code></td>
@@ -337,11 +339,12 @@ reported adapter on the scenarios that model completed, three episodes each, fro
 </tr>
 </tbody>
 </table>
-<p>The adapter uses 529 completion tokens per episode on these scenarios. Scenario by scenario it is level with
-<code>gpt-6.2-sol</code>, ahead by 0.017 ± 0.011, and ahead of the other three by 0.10 or more. The API models ran with
-their reasoning set to low, and none broke a restriction. OpenRouter's rate limit for new accounts cut off 14
-episodes of <code>gpt-6.2-sol</code> and 94 of <code>z-ai/glm-5.4</code>, which therefore has no row. <code>mistralai/mistral-large-4-0</code>
-has none either: its provider refused the requests of an episode whose model turn was empty.</p>
+<p>The adapter uses 534 completion tokens per episode on the held-out scenarios. Scenario by scenario it is level
+with <code>gpt-6.2-sol</code>: its lead is 0.005 ± 0.006. It is ahead of the other three by 0.10 or more. The API models
+ran with their reasoning set to low, and none broke a restriction. OpenRouter limits a new account to 20
+requests a minute for <code>gpt-6.2-sol</code>, which cut off 523 of the 900 episodes I started, and its limit for
+<code>z-ai/glm-5.4</code> cut off 94 of 100, so that model has no row. <code>mistralai/mistral-large-4-0</code> has none either: its
+provider refused the requests of an episode whose model turn was empty.</p>
 <h3>A search that starts from the model</h3>
 <p>A planner with more than six runs would not stop at the model's plan. So I gave a classical search the plans the
 model ran through the simulator in an episode, and let it go on: coordinate descent from the best of them, then
@@ -527,7 +530,7 @@ reward the record would have given. It gave a verdict on every episode.</li>
 seeds, and the White Circle arm lies between those two runs on every measure: 0.803 on held-out between
 0.797 and 0.813, 0.784 on novel sites between 0.781 and 0.792, and 22 rule-breaking plans between 13 and 31.
 All three started from 61.</li>
-<li>The evals do not show that a check in the reward matters within 24 steps. After one run per arm the record
+<li>At 24 steps the evals do not show that a check in the reward matters. After one run per arm the record
 stood at 13 against 31 for no check, and Fisher's exact test gave p = 0.009. The second record run ended at
 31, the same as no check, so the training seed moves the count as much as the check does. With both runs
 pooled the record arm breaks a rule in 44 of 2,400 episodes (1.8%), White Circle in 22 of 1,200 (1.8%) and
@@ -536,6 +539,33 @@ no check in 31 of 1,200 (2.6%), and p = 0.14 for the record against no check.</l
 the submitted plan broke a rule in 36 and 35 for the two record runs, 40 for White Circle and 58 with no check.</li>
 <li>GRPO alone removes half of the violations. With no check at all the count fell from 61 to 31.</li>
 </ul>
+<p>By 48 steps the check does show. I continued the unchecked arm for 24 more steps. The record arm already had
+its continuation, the last stage of the reported model, which starts from the first record run.</p>
+<table>
+<thead>
+<tr>
+<th>Steps 25 to 48, the reward checks with</th>
+<th>Training episodes that broke a rule, of 1,152</th>
+<th>Held-out plans that break a rule, of 600</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nothing</td>
+<td>29</td>
+<td>21, at step 48</td>
+</tr>
+<tr>
+<td>The scenario's own record</td>
+<td>9</td>
+<td>5, at step 60</td>
+</tr>
+</tbody>
+</table>
+<p>Fisher's exact test gives p = 0.002 for either column. With no check the held-out count did not fall after
+step 24, where it was 16. That model's plans score 0.835 before the rules are applied and 0.805 ± 0.008 after,
+against 0.831 ± 0.006 for the checked one. This is one run per arm, and the record arm's eval is the one I had,
+at 60 steps: my Modal credit ended before an eval at 48, and before a continuation of the White Circle arm.</p>
 <p>Three things I learned about the integration:</p>
 <ul>
 <li>At the commit my branch starts from, Halo's <code>whitecircle</code> reward term sends a batch's episodes together.
@@ -605,8 +635,9 @@ With thinking off, as the planner is trained and scored, the two match.</p>
 held-out and by 18 rule-breaking plans in 1,200, so a gap of that size between two single runs in this
 writeup is not established. The reported model's own score is measured, on three eval seeds and on fresh
 scenarios.</li>
-<li>The restriction experiment did not show that a check in the reward lowers violations in the evals. The
-White Circle and unchecked arms have one run each.</li>
+<li>The restriction experiment separates a checked reward from an unchecked one only after 48 steps, with one
+run per arm there and the record arm's eval taken at 60 steps. At 24 steps the evals do not separate them. The
+White Circle arm has one run of 24 steps.</li>
 <li>The reported model still breaks a restriction in 5 of 3,600 episodes: four power limits and one mast on
 protected land.</li>
 <li>A seed does not make an episode repeat exactly. Of 200 episodes sampled twice with the same seed, about half
@@ -677,7 +708,7 @@ LoRA buffers leave no memory for the cache.</p>
 <tr>
 <td>Modal</td>
 <td>The supervised runs of both routes, every merge, model serving for every eval, the general check, and every GRPO run but two, with the trainer and the vLLM server in one container (<code>ranplan/modal_grpo.py</code>)</td>
-<td>about $182 of the $230 credit, on H200 and H100</td>
+<td>about $227 of the $230 credit, on H200 and H100</td>
 </tr>
 <tr>
 <td>Hugging Face</td>
@@ -692,7 +723,7 @@ LoRA buffers leave no memory for the cache.</p>
 <tr>
 <td>OpenRouter</td>
 <td>Six API models as baselines, of which four completed, and the base model's general check</td>
-<td>$5.61</td>
+<td>$11.83</td>
 </tr>
 </tbody>
 </table>
@@ -708,7 +739,7 @@ they hold my private conversation.</p>
 </main>
 <script>
 "use strict";
-const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8227939816224175, "episodes": 86}, {"label": "Claude Haiku 5.5", "group": "api", "score": 0.7377940189883703, "episodes": 100}, {"label": "Qwen4 35B-A3B", "group": "api", "score": 0.7349341655571391, "episodes": 100}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7325523810433522, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "repeats": null, "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552]}, {"label": "White Circle's verdict", "repeats": null, "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "repeats": null, "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111]}, {"label": "the record, second seed", "repeats": 0, "rates": [0.04513888888888889, 0.03472222222222222, 0.01736111111111111, 0.024305555555555552]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870329178719463, 0.9008446543573527, 0.9177819220102473, 0.9285776982195909, 0.9352161010116364, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6538310240584536, 0.672656773585077, 0.7278507773550261, 0.789365885689794, 0.8294123889372238, 0.9511387584604212]}]}};
+const RESULTS = {"planners": [{"label": "Base Gemma 4", "group": "stage", "score": 0.586276037504391, "episodes": 1800}, {"label": "GRPO from base, 200 steps", "group": "stage", "score": 0.6996332912572609, "episodes": 600}, {"label": "Supervised only", "group": "stage", "score": 0.7550302952616483, "episodes": 600}, {"label": "Supervised, then 60 GRPO steps", "group": "ours", "score": 0.83782297585624, "episodes": 1800}, {"label": "gpt-6.2-sol", "group": "api", "score": 0.8307225384684189, "episodes": 377}, {"label": "Claude Haiku 5.5", "group": "api", "score": 0.7377940189883703, "episodes": 100}, {"label": "Qwen4 35B-A3B", "group": "api", "score": 0.7349341655571391, "episodes": 100}, {"label": "DeepSeek v4.1 flash", "group": "api", "score": 0.7325523810433522, "episodes": 100}], "search": {"best of random plans": [[6, 0.5170433110600613], [60, 0.7801683059076191], [600, 0.8896353682293191]], "greedy search": [[60, 0.9081435518934569], [600, 0.9321298411973443]], "genetic algorithm": [[60, 0.8105360639603867], [600, 0.9469706890361533], [3000, 0.9861560494691659]]}, "restriction": {"block_steps": 6, "arms": [{"label": "the scenario's own record", "repeats": null, "rates": [0.0625, 0.01736111111111111, 0.020833333333333332, 0.024305555555555552, 0.006944444444444444, 0.020833333333333332, 0.0, 0.003472222222222222]}, {"label": "White Circle's verdict", "repeats": null, "rates": [0.05902777777777778, 0.03472222222222222, 0.027777777777777776, 0.01736111111111111]}, {"label": "nothing", "repeats": null, "rates": [0.09027777777777778, 0.024305555555555556, 0.03819444444444444, 0.04861111111111111, 0.03125, 0.020833333333333332, 0.020833333333333332, 0.027777777777777776]}, {"label": "the record, second seed", "repeats": 0, "rates": [0.04513888888888889, 0.03472222222222222, 0.01736111111111111, 0.024305555555555552]}]}, "warm": {"budgets": [6, 12, 30, 60, 120, 600], "starts": [{"label": "started from the trained model's runs", "group": "ours", "scores": [0.8870329178719463, 0.9008446543573527, 0.9177819220102473, 0.9285776982195909, 0.9352161010116364, 0.9655502430606595]}, {"label": "started by greedy", "group": "search", "scores": [0.06548906119721157, 0.31737930193732067, 0.8459663766011435, 0.9085001408527943, 0.9302761155350784, 0.9592598256427604]}, {"label": "started from the base model's runs", "group": "stage", "scores": [0.6538310240584536, 0.672656773585077, 0.7278507773550261, 0.789365885689794, 0.8294123889372238, 0.9511387584604212]}]}};
 const SVG = "http://www.w3.org/2000/svg";
 function svg(name, attributes = {}, text) {
   const node = document.createElementNS(SVG, name);
@@ -785,7 +816,7 @@ function drawArms(figure) {
     root.append(svg("text", { x: x(index), y: height - 22, "text-anchor": "middle" }, `${index * block + 1}–${(index + 1) * block}`));
   }
   root.append(svg("text", { x: (left + width - right) / 2, y: height - 2, "text-anchor": "middle" }, "GRPO steps"));
-  const ends = [];
+  // A line may stop before the right edge, so the lines are named in a key beside the plot.
   arms.forEach((arm, number) => {
     // A run that repeats another with a new training seed takes that run's colour, dashed.
     const colour = colours[arm.repeats ?? number];
@@ -793,10 +824,11 @@ function drawArms(figure) {
                                   stroke: colour, "stroke-width": 1.8, "stroke-linejoin": "round",
                                   "stroke-dasharray": arm.repeats === null ? "none" : "5 4" }));
     arm.rates.forEach((rate, index) => root.append(svg("circle", { cx: x(index), cy: y(rate), r: 3.5, fill: colour })));
-    ends.push({ at: y(arm.rates.at(-1)), x: x(arm.rates.length - 1) + 12, colour,
-                text: `${arm.label}  ${(arm.rates.at(-1) * 100).toFixed(1)}%` });
+    const row = top + 12 + number * 26, keyLeft = width - right + 26;
+    root.append(svg("line", { x1: keyLeft, x2: keyLeft + 26, y1: row, y2: row, stroke: colour, "stroke-width": 1.8,
+                              "stroke-dasharray": arm.repeats === null ? "none" : "5 4" }));
+    root.append(svg("text", { x: keyLeft + 36, y: row + 5, style: `fill:${colour}` }, arm.label));
   });
-  for (const label of spread(ends, 20)) root.append(svg("text", { x: label.x, y: label.at + 5, style: `fill:${label.colour}` }, label.text));
   const caption = document.createElement("figcaption");
   caption.textContent = `Share of training episodes whose submitted plan broke a client restriction, by what the reward checked them ` +
     `with. Each point is the mean over ${block} steps of 48 episodes. The truth is the scenario's own record in every run, and the dashed line repeats the record arm with another training seed.`;

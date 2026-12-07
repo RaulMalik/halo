@@ -129,7 +129,7 @@ function drawArms(figure) {
     root.append(svg("text", { x: x(index), y: height - 22, "text-anchor": "middle" }, `${index * block + 1}–${(index + 1) * block}`));
   }
   root.append(svg("text", { x: (left + width - right) / 2, y: height - 2, "text-anchor": "middle" }, "GRPO steps"));
-  const ends = [];
+  // A line may stop before the right edge, so the lines are named in a key beside the plot.
   arms.forEach((arm, number) => {
     // A run that repeats another with a new training seed takes that run's colour, dashed.
     const colour = colours[arm.repeats ?? number];
@@ -137,10 +137,11 @@ function drawArms(figure) {
                                   stroke: colour, "stroke-width": 1.8, "stroke-linejoin": "round",
                                   "stroke-dasharray": arm.repeats === null ? "none" : "5 4" }));
     arm.rates.forEach((rate, index) => root.append(svg("circle", { cx: x(index), cy: y(rate), r: 3.5, fill: colour })));
-    ends.push({ at: y(arm.rates.at(-1)), x: x(arm.rates.length - 1) + 12, colour,
-                text: `${arm.label}  ${(arm.rates.at(-1) * 100).toFixed(1)}%` });
+    const row = top + 12 + number * 26, keyLeft = width - right + 26;
+    root.append(svg("line", { x1: keyLeft, x2: keyLeft + 26, y1: row, y2: row, stroke: colour, "stroke-width": 1.8,
+                              "stroke-dasharray": arm.repeats === null ? "none" : "5 4" }));
+    root.append(svg("text", { x: keyLeft + 36, y: row + 5, style: `fill:${colour}` }, arm.label));
   });
-  for (const label of spread(ends, 20)) root.append(svg("text", { x: label.x, y: label.at + 5, style: `fill:${label.colour}` }, label.text));
   const caption = document.createElement("figcaption");
   caption.textContent = `Share of training episodes whose submitted plan broke a client restriction, by what the reward checked them ` +
     `with. Each point is the mean over ${block} steps of 48 episodes. The truth is the scenario's own record in every run, and the dashed line repeats the record arm with another training seed.`;

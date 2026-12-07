@@ -31,6 +31,7 @@ rebuilt. Each adapter has rank 64 on the attention projections of the language m
 | `route2/2-grpo-36` | GRPO, 36 steps | the base with `route2/1-sft` merged | 0.831 | 0.810 |
 | `restrictions/whitecircle-24` | GRPO, 24 steps, White Circle checks the client's rules | the base with `route1/1-sft` merged | 0.803 | 0.784 |
 | `restrictions/unchecked-24` | GRPO, 24 steps, nothing checks the rules | the base with `route1/1-sft` merged | 0.793 | 0.788 |
+| `restrictions/unchecked-24-then-24` | GRPO, 24 more steps, nothing checks the rules | the base with `route1/1-sft` and `restrictions/unchecked-24` merged | 0.805 | not run |
 | `from-base/grpo-200` | GRPO, 200 steps | the base model | 0.700 | 0.717 |
 
 The base model is `google/gemma-4-26B-A4B-it` at commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. A score is

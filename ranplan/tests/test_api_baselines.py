@@ -23,6 +23,8 @@ def test_a_lost_episode_is_left_out_and_our_models_are_scored_on_the_same_scenar
     assert same["episodes"] == 4 and abs(same["score"] - 0.65) < 1e-12
     # Two scenarios, with means 0.8 and 0.5.
     assert abs(same["score_stderr"] - standard_error([0.8, 0.5])) < 1e-12
+    # Our lead per scenario: 0.8 - 0.8 on the first, and 0.5 - 0 on the one whose API plan broke a restriction.
+    assert abs(same["lead"] - 0.25) < 1e-12 and abs(same["lead_stderr"] - standard_error([0.0, 0.5])) < 1e-12
 
 
 def test_a_reward_below_zero_for_running_out_of_turns_scores_zero_as_in_the_eval_summary():

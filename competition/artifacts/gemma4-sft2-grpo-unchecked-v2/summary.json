@@ -1,0 +1,13 @@
+{
+  "heldout": {
+    "episodes": 600,
+    "lost": 0,
+    "score": 0.804638537652883,
+    "score_stderr": 0.007708071293263588,
+    "physics_score": 0.8353578915049125,
+    "submitted": 1.0,
+    "violated": 0.035,
+    "simulations": 6.0,
+    "masts": 2.805
+  }
+}
