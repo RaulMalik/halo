@@ -290,11 +290,14 @@ What I take from it:
 
 Three things I learned about the integration:
 
-- Halo's `whitecircle` reward term sends a batch's episodes together. Over the account's limit of checks a
-  second, the API answers 200 with failed events, which the SDK's retries do not see, and the term leaves those
-  episodes unscored: 39 of 48 in my test. So the environment asks White Circle itself, one episode at a time,
-  and asks again after a pause (`ranplan/whitecircle_check.py`). With that, 48 episodes sent at the same moment
-  all got a verdict in 35 seconds.
+- At the commit my branch starts from, Halo's `whitecircle` reward term sends a batch's episodes together.
+  Over the account's limit of checks a second, the API answers 200 with failed events, which the SDK's retries
+  do not see, and the term leaves those episodes unscored: 39 of 48 in my test. So the environment asks White
+  Circle itself, one episode at a time, and asks again after a pause (`ranplan/whitecircle_check.py`). With
+  that, 48 episodes sent at the same moment all got a verdict in 35 seconds. Since December 3 the competition
+  branch paces and resends rate-limited checks in the term itself. On December 7 I sent the same 48 episodes
+  through that version of the term, and all 48 got a verdict in 35 seconds, so a new environment can use the
+  term as it is.
 - The same policy texts gave different agreement on two days. On 141 saved episodes they flagged 41 of 61
   rule-breaking plans and 7 of 80 legal ones on December 3, and 59 of 61 and 0 of 80 on December 4. I do not know
   what changed on White Circle's side. The training arm ran on December 4.
