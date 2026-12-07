@@ -16,7 +16,8 @@ Team lead: @RaulMalik. Track: `ft-gemma`, model `google/gemma-4-26B-A4B-it`. Whi
 I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
 layouts in a ray-tracing simulator through a tool, and hands one in. It gets six simulator runs. On 200 held-out
 scenarios its plans score 0.838 on a scale where a random plan is 0 and my reference optimiser is 1. The base
-model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811. A classical search that starts
+model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811. Through an API, `gpt-6.2-sol`
+scores 0.831 on the scenarios it completed, where the trained model scores 0.838. A classical search that starts
 from the model's six runs leads the same search from scratch by 0.072 at 30 runs.
 
 The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
@@ -27,6 +28,8 @@ fixed. The result is one LoRA adapter of 276 MB on the original model.
 I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
 flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones. The model that
 run trained lies between two runs that used the environment's own record, in score and in rule-breaking plans.
+With no check in the reward at all, 21 of 600 held-out plans still break a rule after 48 GRPO steps, against 5
+of 600 for the checked model.
 
 ## Why this task
 
