@@ -168,8 +168,8 @@ def data_root() -> Path:
     return Path(override) if override else Path(__file__).resolve().parent.parent / "data"
 
 
-@lru_cache(maxsize=4)
-def load_campus(name: str = DEFAULT_CAMPUS) -> Campus:
+def campus_folder(name: str = DEFAULT_CAMPUS) -> Path:
+    """The folder of a campus's ray paths: the local data folder's, or else the Hugging Face dataset's copy."""
     directory = data_root() / name
     if not (directory / "paths.parquet").exists():
         directory = Path(snapshot_download(RAY_PATH_REPO, repo_type="dataset", allow_patterns=f"{name}/*")) / name
@@ -178,4 +178,10 @@ def load_campus(name: str = DEFAULT_CAMPUS) -> Campus:
             f"no ray-path dataset for campus {name!r} under {data_root()} or in {RAY_PATH_REPO}; "
             f"set {DATA_ENV} to the folder that holds '{name}/'"
         )
+    return directory
+
+
+@lru_cache(maxsize=4)
+def load_campus(name: str = DEFAULT_CAMPUS) -> Campus:
+    directory = campus_folder(name)
     return Campus(PathDatabase.from_parquet(directory))

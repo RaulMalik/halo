@@ -2,12 +2,12 @@ import numpy as np
 import pytest
 
 from ranplan import campus as campus_module
-from ranplan.campus import Mast, data_root, load_campus
+from ranplan.campus import Mast, campus_folder, load_campus
 from ranplan.physics import Deployment, NetworkEvaluator, PathDatabase
 
 
 def test_evaluate_matches_the_validated_link_budget(campus):
-    reference = NetworkEvaluator(PathDatabase.from_parquet(data_root() / "ballerup-free"))
+    reference = NetworkEvaluator(PathDatabase.from_parquet(campus_folder()))
     rng = np.random.default_rng(0)
     for _ in range(10):
         sites = rng.choice(campus.n_sites, size=int(rng.integers(1, 12)), replace=False)
@@ -52,7 +52,7 @@ def test_zones_partition_the_measurement_grid(campus):
 def test_ray_paths_are_fetched_when_not_on_disk(monkeypatch, tmp_path):
     """Off my machine there is no local data folder: the loader falls back to the Hugging Face dataset."""
     asked = {}
-    local = data_root()
+    local = campus_folder().parent
 
     def fetch(repo_id, repo_type, allow_patterns):
         asked.update(repo_id=repo_id, repo_type=repo_type, allow_patterns=allow_patterns)
