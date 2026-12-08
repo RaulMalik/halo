@@ -92,7 +92,10 @@ completion tokens; with it off, about 700.
 **Stage 1, supervised.** Halo's SFT on the teacher episodes, LoRA rank 64 on the attention projections, one
 epoch, 733 steps, 87 minutes on one H200. Only the model's tool calls are trained; the brief and the simulator's
 reports are context. A rollout's first request renders differently from the later ones under Gemma's template,
-so each scenario also gives a row with its first call alone (`ranplan/sft_template.py`).
+so each scenario also gives a row with its first call alone (`ranplan/sft_template.py`). The rows are rendered
+with the template the server uses with thinking off, including the empty thought block the served model answers
+after. At my base commit Halo's own SFT render leaves that block out, the bug reported as issue #433 and patched
+on the competition branch on December 6; my rows have carried it since December 3.
 
 **Stage 2, GRPO.** The supervised adapter is merged into the base with Halo's merge tool, and Halo's async GRPO
 trains a new LoRA on the merged model against a vLLM rollout server. A step is 48 episodes: 6 scenarios, 8
