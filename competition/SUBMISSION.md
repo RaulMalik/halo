@@ -52,15 +52,24 @@ The summaries behind these numbers are in `competition/artifacts/`.
 
 ## How to reproduce
 
+The fine-tuning run, `run.command`, is the first GRPO run: 24 steps from the published supervised model, with
+Halo's vLLM server serving that model on the second GPU (the manifest's `notes` hold its launch line). It took
+92 minutes on two H200.
+
+```bash
+python -c "from huggingface_hub import hf_hub_download; hf_hub_download('zerocopyeng/mast-planning-scenarios', 'train.jsonl', repo_type='dataset', local_dir='data/scenarios')" && CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --model_name_or_path=zerocopyeng/gemma-4-26b-a4b-mast-planning-sft --rollout_server_url=http://localhost:8000 --output_dir=/tmp/mast-planning-grpo --max_steps=24 --learning_rate=1e-5 --lr_scheduler_type=constant_with_warmup --warmup_steps=3 --save_steps=4 --eval_steps=12 --save_total_limit=10
+```
+
+The supervised stage, the 36-step continuation and the fold into one adapter are in `notes` and in the writeup.
+The eval, `finetune.eval_command`, scores the model a vLLM server is serving, once for the base model and once
+for the trained one, `zerocopyeng/gemma-4-26b-a4b-mast-planning-merged`:
+
 ```bash
 VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model mast-planning --seed 0 --data zerocopyeng/mast-planning-scenarios --training_config ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml --out /tmp/mast-planning-eval
 ```
 
-It scores the model a vLLM server is serving under the name `mast-planning`, so it runs once for the base model
-and once for the trained one, `zerocopyeng/gemma-4-26b-a4b-mast-planning-merged`. The manifest's `notes` hold the
-server's command. Run it in Halo's image with the checkout at `/workspace`. It needs no token: the scenarios and
-the ray paths are public datasets. It needs one GPU for the server, was measured on an H200, and takes 15
-minutes for both eval splits.
+Both run in Halo's image with the checkout at `/workspace` and need no token: the scenarios, the ray paths and
+the supervised model are public. The eval takes 15 minutes for both eval splits on one H200.
 
 ## What it builds on
 
