@@ -461,6 +461,4 @@ models behind the one endpoint format my eval command already speaks.
 
 ## How agents were used
 
-I worked with Claude Code throughout, on `claude-fable-5-2` and, for the last days, `claude-opus-5-5`: it wrote the code in `ranplan/` with me, launched
-and watched the runs, and drafted this page from the result files. I do not publish the session logs, because
-they hold my private conversation.
+I used Claude Code (`claude-fable-5-2`, then `claude-opus-5-5`) as a coding agent.
