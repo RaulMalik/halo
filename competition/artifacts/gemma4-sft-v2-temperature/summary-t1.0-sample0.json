@@ -1,0 +1,14 @@
+{
+  "note": "Episodes with sample_index 0 of the full temperature-1.0 eval of gemma4-sft-v2 (../results/gemma4-sft-v2/heldout.jsonl): the same 200 held-out scenarios, one episode each, as the 0.3 and 0.7 runs.",
+  "heldout": {
+    "episodes": 200,
+    "lost": 0,
+    "score": 0.7624826437298039,
+    "score_stderr": 0.01385674451994335,
+    "physics_score": 0.7946344013339092,
+    "submitted": 1.0,
+    "violated": 0.045,
+    "simulations": 6.0,
+    "masts": 3.01
+  }
+}

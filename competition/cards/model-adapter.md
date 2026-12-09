@@ -29,8 +29,8 @@ tool. The writeup is at
 
 ## Result
 
-Normalised plan score, where 0 is a random plan and 1 is my reference search. One eval is 600 episodes: 200
-scenarios, 3 episodes each, reasoning off, temperature 1.0, six simulator runs, restrictions enforced. The
+Normalised plan score, where 0 is a random plan and 1 is my reference search. One eval runs both splits, 600
+episodes each: 200 scenarios, 3 episodes each, reasoning off, temperature 1.0, six simulator runs, restrictions enforced. The
 eval ran three times on each model, with seeds 0, 1 and 2.
 
 | Split | Model | Seed 0 | Seed 1 | Seed 2 | Mean |
@@ -103,7 +103,7 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model mast-pl
 
 Run the model with reasoning off, as it was trained. The eval command does that through the recipe it reads.
 To merge the adapter yourself, use Halo's `scripts/after_training/merge_peft_adapters.py --streaming` on the base
-at commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`.
+model at its Hugging Face revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`.
 
 ## Limits
 

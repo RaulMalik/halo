@@ -1,0 +1,88 @@
+model_name_or_path: google/gemma-4-26B-A4B-it
+chat_template: jinja-templates/gemma4/gemma4-reasoning-effort.jinja
+force_chat_template: true
+attn_implementation: sdpa
+expert_parallel_size: 1
+fsdp_reshard_after_forward: false
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+environment_type: mast_planning
+max_turns: 10
+environment_kwargs:
+  restrictions: enforce
+  reasoning_effort: low
+  max_length_cutoff_recoveries: 2
+  turn_overflow_penalty: 0.1
+rewards:
+- source: environment
+rollout_actor_budget: 64
+max_concurrent_rollouts: 48
+rollout_server_url: http://localhost:8000
+rollout_connection_timeout: 180.0
+request_timeout: 600.0
+max_retries: 1
+episode_timeout: 1800
+rollout_temperature: 0.3
+rollout_top_p: 1.0
+rollout_thinking: false
+rollout_max_tokens: 1024
+rollout_max_episode_tokens: 8192
+rollout_reasoning_end_token: <channel|>
+enable_prefetch: true
+dataset:
+- data/scenarios/train.jsonl
+test_size: 0.02
+context_fields:
+- scenario
+max_prompt_length: null
+num_generations: 8
+use_chunked_grpo_logprobs: true
+loss_type: dapo
+beta: 0.0
+num_iterations: 1
+epsilon: 0.2
+isr_geo_band_min: 0.95
+isr_geo_band_max: 1.05
+isr_veto_min: 0.0001
+isr_opsm_delta: 0.05
+skip_update_masked_frac: 0.4
+early_stop_on_skipped_updates: true
+scale_rewards_std_floor: 0.1
+num_generations_eval: 1
+scale_rewards: batch
+drop_degenerate_groups: true
+balance_token_mass: true
+top_entropy_quantile: 1.0
+mask_truncated_completions: false
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+eval_rollout_batch_size: 40
+gradient_accumulation_steps: 48
+max_steps: 200
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 10
+moe_balancing: none
+gradient_checkpointing_kwargs:
+  use_reentrant: true
+fp32_grad_reduce: true
+output_dir: checkpoints/gemma4-26b-a4b-mast-planning-lora
+save_steps: 25
+save_total_limit: 4
+save_only_model: true
+eval_strategy: steps
+eval_steps: 25
+eval_on_start: true
+log_phase_times: true
+logging_steps: 1
+logging_first_step: true
+report_to: none
+log_completions: true
+save_completions: true
+num_completions_to_print: 2

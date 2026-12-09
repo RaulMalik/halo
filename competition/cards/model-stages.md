@@ -34,9 +34,10 @@ rebuilt. Each adapter has rank 64 on the attention projections of the language m
 | `restrictions/unchecked-24-then-24` | GRPO, 24 more steps, nothing checks the rules | the base with `route1/1-sft` and `restrictions/unchecked-24` merged | 0.805 | not run |
 | `from-base/grpo-200` | GRPO, 200 steps | the base model | 0.700 | 0.717 |
 
-The base model is `google/gemma-4-26B-A4B-it` at commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. A score is
+The base model is `google/gemma-4-26B-A4B-it` at Hugging Face revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. A score
+is
 the normalised plan score of the merged result, where 0 is a random plan and 1 is my reference search, from
-one eval of 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
+one eval of 600 episodes per split: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
 enforced. The base model scores 0.582 and 0.576.
 
 ## Use

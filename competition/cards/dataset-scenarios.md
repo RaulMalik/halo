@@ -37,7 +37,7 @@ and the code is in [RaulMalik/halo](https://github.com/RaulMalik/halo) under `ra
 |---|---|
 | `prompt` | The brief the agent reads: scoring rule, limits, client restrictions, demand zones, candidate sites |
 | `scenario` | The same task as JSON, which the environment uses to simulate and grade plans |
-| `split` | `train`, `heldout` or `novel` |
+| `split` | `train`, `heldout`, `novel` or `fresh` |
 | `seed` | The generator seed of the row |
 
 ## Splits
@@ -63,7 +63,7 @@ is in `heldout` or `novel` either.
 The eval command reads `heldout` and `novel`. GRPO trains on `train`, and never on the other two.
 
 I made `fresh` on December 5, after the model and every number from `heldout` and `novel` were fixed, and ran one
-eval on it. More scenarios nobody has seen come from
+eval on it. It holds seeds 0 to 199 of the `fresh` stream. More scenarios nobody has seen come from
 `python -m ranplan.generate --split fresh --count 200 --first-seed 200 --out <file>`, with any first seed from
 200 up.
 

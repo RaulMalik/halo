@@ -17,7 +17,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 A new Halo environment, `mast_planning` (`ranplan/halo_env.py`), teaches a model to plan 5G masts on a ray-traced
 university campus. The model reads a planning brief, tests layouts with a `simulate` tool (six runs) and submits
-one with `submit`. The reward is the demand satisfied under a validated link budget, placed between a random plan
+one with `submit`. The reward is the demand satisfied under a link budget over ray-traced paths, placed between a random plan
 (0) and a reference optimiser (1), and a plan that breaks a client restriction scores 0. Gemma 4 26B-A4B is trained
 on it with LoRA and reasoning off, in two stages. The first is Halo's SFT on episodes of a search teacher
 (`ranplan/expert.py`), which simulates the best plan of each of six sets of sites and submits the best one. The
@@ -33,7 +33,7 @@ the eval command, a general check for regressions and the launchers are in `ranp
 ## Result
 
 Normalised plan score on 200 held-out scenarios: 0.5863 for the base model, 0.8378 for the reported adapter. Each
-is the mean of three evals with seeds 0, 1 and 2, and one eval is 600 episodes: 200 scenarios, 3 episodes each,
+is the mean of three evals with seeds 0, 1 and 2, and one eval runs both splits, 600 episodes each: 200 scenarios, 3 episodes each,
 reasoning off, temperature 1.0, top_p 1.0, at most 1024 tokens a turn, 6 simulator runs, restrictions enforced.
 The adapter is the sum of supervised run `gemma4-sft-v2`, step 733, and GRPO runs `gemma4-sft2-grpo-v1`, step
 24, and `gemma4-sft2-grpo-v2`, step 36, trained on H200.
@@ -44,9 +44,10 @@ The adapter is the sum of supervised run `gemma4-sft-v2`, step 733, and GRPO run
   and 0.5735 to 0.8250.
 - fresh scenarios, 200 from an unused random stream made after the model was fixed, seed 0: 0.5778 to 0.8404.
 
-The manifest also holds fifteen points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253
-novel sites), each training stage, a repeat of the 24-step GRPO stage with another training seed, the
-unchecked arm of the restriction experiment at 48 steps, the second route and GRPO from the base model.
+The manifest also holds the adapter served beside the base by vLLM with eval seed 0 (0.8382 held-out), and
+27 points from evals without a seed: the reported adapter (0.8344 held-out, 0.8253 novel sites), each training
+stage, a repeat of the 24-step GRPO stage with another training seed, all three arms of the restriction
+experiment, the second route, the first teacher, GRPO from the base model and two sampling temperatures.
 
 The summaries behind these numbers are in `competition/artifacts/`.
 

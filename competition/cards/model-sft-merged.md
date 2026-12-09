@@ -27,7 +27,7 @@ Halo's SFT trained a LoRA adapter of rank 64 on the attention projections, for o
 16,000 rows of
 [mast-planning-teacher-episodes](https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes),
 with reasoning off. Halo's `scripts/after_training/merge_peft_adapters.py --streaming` then merged it into the
-base at commit `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. The adapter alone is `route1/1-sft` in
+base at Hugging Face revision `4d7ae4984b7db7de8f8457170b3f1a419ee76d52`. The adapter alone is `route1/1-sft` in
 [zerocopyeng/gemma-4-26b-a4b-mast-planning-stages](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-stages).
 
 ## Result
@@ -46,6 +46,7 @@ the supervised rows shows the cost. The GRPO stage removes most of these.
 
 ## Use
 
-Serve it with vLLM, the `gemma4` tool-call and reasoning parsers and the chat template in this repository, and
+Serve it with vLLM, the `gemma4` tool-call and reasoning parsers and the chat template
+`jinja-templates/gemma4/gemma4-reasoning-effort.jinja` from the Halo checkout, and
 run it with reasoning off. The tools, the system prompt and the eval command are in the competition repository,
 [RaulMalik/halo](https://github.com/RaulMalik/halo), under `ranplan/`.

@@ -54,12 +54,14 @@
 <a href="https://github.com/RaulMalik/halo/tree/work/ranplan">code</a> ·
 <a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios">scenarios</a> ·
 <a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes">teacher episodes</a> ·
-<a href="https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths">ray paths</a></p>
+<a href="https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths">ray paths</a> ·
+<a href="https://github.com/RaulMalik/halo/tree/work/competition/artifacts">result files</a></p>
+<p>Every number here is from a file in the result files, <code>competition/artifacts/</code>.</p>
 <h2>What I did</h2>
 <p>I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
 layouts in a ray-tracing simulator through a tool, and hands one in. It gets six simulator runs. On 200 held-out
 scenarios its plans score 0.838 on a scale where a random plan is 0 and my reference optimiser is 1. The base
-model scores 0.586, and a genetic algorithm with 60 simulator runs scores 0.811. Through an API, <code>gpt-6.2-sol</code>
+model scores 0.586. With 60 simulator runs a genetic algorithm scores 0.811 and a greedy search 0.908. Through an API, <code>gpt-6.2-sol</code>
 scores 0.831 on the scenarios it completed, where the trained model scores 0.838. A classical search that starts
 from the model's six runs leads the same search from scratch by 0.072 at 30 runs.</p>
 <p>The training has two stages, both in Halo and both with LoRA. Supervised training on episodes of a search
@@ -67,10 +69,10 @@ teacher takes the model to 0.755. Sixty steps of multi-turn GRPO on the environm
 0.838, to 0.828 on sites it never saw in training, and to 0.840 on fresh scenarios I made after the model was
 fixed. The result is one LoRA adapter of 276 MB on the original model.</p>
 <p>I also trained with White Circle as the only check of the client's rules in the reward. Its two policies
-flagged 39 of the 40 rule-breaking plans it saw in training and at most 1 of 1,110 legal ones. The model that
-run trained lies between two runs that used the environment's own record, in score and in rule-breaking plans.
-With no check in the reward at all, 21 of 600 held-out plans still break a rule after 48 GRPO steps, against 5
-of 600 for the checked model after 60.</p>
+flagged 39 of the 40 rule-breaking plans it saw in training and 1 of 1,110 legal ones. Its model's held-out score, novel-site
+score and count of rule-breaking plans each fall between those of two runs whose reward checked the rules
+against the scenario's own record. With no check in the reward at all, 21 of 600 held-out plans still break a rule after
+48 GRPO steps, against 5 of 600 for a record-checked model after 60.</p>
 <h2>Why this task</h2>
 <p>Radio planning is a search over which sites to build, where each antenna points and how much power it uses. A
 planner today runs an optimiser that calls a ray-tracing simulator hundreds or thousands of times. A model that
@@ -94,7 +96,8 @@ of eight mirrored or rotated coordinate frames, and the client's restrictions. T
 plan's score between two anchors stored with the scenario: the mean score of random plans (0) and the best score
 of my reference search (1). A plan that breaks a restriction gets 0.</p>
 <h2>Data</h2>
-<p>No language model wrote any of the data.</p>
+<p>No language model wrote any of the data. Supervised training uses all 8,000 training scenarios. GRPO samples
+from the first 2,000 of them, the <code>train</code> split of the scenarios dataset.</p>
 <table>
 <thead>
 <tr>
@@ -117,7 +120,7 @@ of my reference search (1). A plan that breaks a restriction gets 0.</p>
 <tr>
 <td>Held-out scenarios</td>
 <td>200</td>
-<td>the same 79 sites, a separate random stream</td>
+<td>the 79 sites the training scenarios draw from, a separate random stream</td>
 </tr>
 <tr>
 <td>Novel-site scenarios</td>
@@ -127,12 +130,13 @@ of my reference search (1). A plan that breaks a restriction gets 0.</p>
 <tr>
 <td>Fresh scenarios</td>
 <td>200</td>
-<td>the same 79 sites, a random stream nothing else uses</td>
+<td>the 79 training sites, a random stream nothing else uses</td>
 </tr>
 </tbody>
 </table>
 <p>The scenarios share one campus and one brief format, so I measured how close the eval splits come to the
-training scenarios (<code>ranplan/overlap.py</code>), against all 32,000 of both routes. No eval scenario repeats a training
+training scenarios (<code>ranplan/overlap.py</code>), against all 32,000 that either training route uses (the second
+route is described under A second route to the same score). No eval scenario repeats a training
 prompt, a training scenario's set of candidate sites, or its sites with its restrictions. The nearest training
 scenario shares a median of 43% of a held-out scenario's sites and at most 54%; a novel-site scenario shares
 none. Outside the ten lines of the template, a held-out brief shares a median of 12% of its lines with the
@@ -149,7 +153,8 @@ epoch, 733 steps, 87 minutes on one H200. Only the model's tool calls are traine
 reports are context. A rollout's first request renders differently from the later ones under Gemma's template,
 so each scenario also gives a row with its first call alone (<code>ranplan/sft_template.py</code>). The rows are rendered
 with the template the server uses with thinking off, including the empty thought block the served model answers
-after. At my base commit Halo's own SFT render leaves that block out, the bug reported as issue #433 and patched
+after. At my base commit Halo's own SFT render leaves that block out, the bug reported as
+<a href="https://github.com/whitecircle/halo/issues/433">issue #433</a> and patched
 on the competition branch on December 6; my rows have carried it since December 3.</p>
 <p><strong>Stage 2, GRPO.</strong> The supervised adapter is merged into the base with Halo's merge tool, and Halo's async GRPO
 trains a new LoRA on the merged model against a vLLM rollout server. A step is 48 episodes: 6 scenarios, 8
@@ -160,8 +165,8 @@ itself a LoRA of rank 192 on the original model (<code>ranplan/combine_adapters.
 below is from an eval of that adapter merged once into the base, and those
 <a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged">merged weights</a> are the checkpoint.</p>
 <h2>Results</h2>
-<p>One eval is 600 episodes: 200 scenarios, 3 episodes each, temperature 1.0, six simulator runs, restrictions
-enforced. I ran the eval command three times on the base model and on the reported adapter, with seeds 0, 1 and 2.
+<p>One eval runs both splits, 600 episodes each: 200 scenarios, 3 episodes each, temperature 1.0, six simulator
+runs, restrictions enforced. I ran the eval command three times on the base model and on the reported adapter, with seeds 0, 1 and 2.
 Two runs share no sampling seed.</p>
 <table>
 <thead>
@@ -338,15 +343,16 @@ the seed-0 eval:</p>
 <td>6,028</td>
 </tr>
 <tr>
-<td><code>deepseek/deepseek-v4.1-flash</code></td>
+<td><code>deepseek/deepseek-v4.1-flash-1017</code></td>
 <td>0.733 ± 0.016</td>
 <td>0.841 ± 0.007</td>
 <td>10,681</td>
 </tr>
 </tbody>
 </table>
-<p>The adapter uses 534 completion tokens per episode on the held-out scenarios. Scenario by scenario it is level
-with <code>gpt-6.2-sol</code>: its lead is 0.005 ± 0.006. It is ahead of the other three by 0.10 or more. The API models
+<p>The adapter uses 534 completion tokens per episode on the held-out scenarios. Taken scenario by scenario, as the
+mean over the 189 scenarios of the adapter's score less <code>gpt-6.2-sol</code>'s, its lead is 0.005 ± 0.006, so the two are
+level. The 0.007 between the pooled columns weights a scenario by the episodes <code>gpt-6.2-sol</code> completed on it. It is ahead of the other three by 0.10 or more. The API models
 ran with their reasoning set to low, and none broke a restriction. OpenRouter limits a new account to 20
 requests a minute for <code>gpt-6.2-sol</code>, which cut off 523 of the 900 episodes I started, and its limit for
 <code>z-ai/glm-5.4</code> cut off 94 of 100, so that model has no row. <code>mistralai/mistral-large-4-0</code> has none either: its
@@ -416,11 +422,11 @@ the eval's 0.837 is the plan it submitted, less the charge for its runs.</p>
 <li>The trained model's six runs are worth 30 to 60 runs of the search from scratch, which passes 0.887 between
 those two budgets.</li>
 <li>On the same scenarios the start from the model leads by 0.072 ± 0.008 at 30 runs and by 0.020 ± 0.006 at 60. At
-120 runs the two are level.</li>
+120 runs the two are level: 0.005 ± 0.006.</li>
 <li>At 600 runs the model's plans still help a search that also runs greedy: 0.971 against 0.959, a lead of
 0.012 ± 0.002.</li>
-<li>The base model's runs are a worse start than greedy from 30 runs on, 0.728 against 0.846. Only the trained
-model's runs are a start worth having.</li>
+<li>The base model's runs lead greedy only at 6 and 12 runs, before greedy has had its runs. From 30 runs on they
+are the worse start, 0.728 against 0.846 at 30.</li>
 <li>Novel sites show the same: 0.872 at six runs, a lead of 0.060 ± 0.008 at 30 runs and 0.021 ± 0.007 at 60.</li>
 </ul>
 <h3>A second route to the same score</h3>
@@ -472,14 +478,14 @@ first six steps to 2% in the next six.</li>
 rank to 22 before any GRPO, and to 8 after it.</li>
 </ul>
 <p>GRPO from the base model needed 200 steps to reach 0.700. Started from the supervised model, 24 steps added
-0.058 with one training seed and 0.042 with the other, and 36 more added 0.018.</p>
+0.058 with one training seed and 0.042 with the other, and 36 more added 0.017.</p>
 <h3>What did not work</h3>
 <ul>
 <li>A first teacher that refined one plan six times scored 0.664 as a student, below GRPO from base. The student
 copied the habit of near-identical runs and submitted its best run only 76% of the time.</li>
-<li>Lowering the sampling temperature does not help. At 0.3 the first plan is better and violations vanish, but
+<li>Lowering the sampling temperature of the supervised model does not help. At 0.3 the first plan is better and violations vanish, but
 the model repeats plans and 5% of episodes never submit. It scores 0.748 there, against 0.762 at 1.0 on the
-same 200 scenarios.</li>
+same 200 held-out scenarios, one episode each (<code>competition/artifacts/gemma4-sft-v2-temperature/</code>).</li>
 </ul>
 <h2>A reward that checks the client's rules with White Circle</h2>
 <p>The environment knows from the scenario's own record which plans break a restriction. A real client's rules
@@ -530,8 +536,8 @@ rules enforced from the scenario's record.</p>
 <p>What I take from it:</p>
 <ul>
 <li>White Circle can stand in for the record. In its arm's 1,152 training episodes it flagged 39 of the 40
-submitted plans that broke a rule, and at most 1 of the 1,110 that did not, so the arm trained on nearly the
-reward the record would have given. It gave a verdict on every episode.</li>
+submitted plans that broke a rule, and 1 of the 1,110 that did not, so the arm trained on nearly the reward
+the record would have given. The other 2 episodes submitted no plan. It gave a verdict on every episode.</li>
 <li>The model it trained matches the ones the record trained. I ran the record arm twice, with two training
 seeds, and the White Circle arm lies between those two runs on every measure: 0.803 on held-out between
 0.797 and 0.813, 0.784 on novel sites between 0.781 and 0.792, and 22 rule-breaking plans between 13 and 31.
@@ -639,7 +645,7 @@ With thinking off, as the planner is trained and scored, the two match.</p>
 <ul>
 <li>One training seed per run, except the 24-step GRPO stage, which I ran twice. Its two seeds differ by 0.017 on
 held-out and by 18 rule-breaking plans in 1,200, so a gap of that size between two single runs in this
-writeup is not established. The reported model's own score is measured, on three eval seeds and on fresh
+writeup is not established. That includes the 0.017 that the 36-step stage added. The reported model's own score is measured, on three eval seeds and on fresh
 scenarios.</li>
 <li>The restriction experiment separates a checked reward from an unchecked one only after 48 steps, with one
 run per arm there and the record arm's eval taken at 60 steps. At 24 steps the evals do not separate them. The
@@ -650,6 +656,7 @@ protected land.</li>
 had the same reward.</li>
 <li>A greedy search with 60 simulator runs scores 0.908. The model is where a search should start, and it does
 not replace one: from 120 runs on, a search started from the model is level with one started by greedy.</li>
+<li>The base model is scored with reasoning off, as the trained model is. I did not score it with reasoning on.</li>
 <li>One campus. The novel split changes the sites, not the buildings.</li>
 <li>The reward is a simulator's score. No plan was built or measured in the field.</li>
 </ul>
@@ -664,11 +671,31 @@ python ranplan/sft.py ranplan/configs/gemma4-26b-a4b-mast-planning-sft-lora.yaml
 python scripts/after_training/merge_peft_adapters.py --adapter_dir &lt;sft folder&gt;/checkpoint-733 \
     --output_dir &lt;merged model&gt; --streaming
 
-# stage 2, with the vLLM server serving &lt;merged model&gt;: 24 steps, merge, then 36 steps from the result
-torchrun --nproc_per_node=1 ranplan/train.py ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
-    --rollout_server_url=http://&lt;vllm server&gt;:8000 --output_dir=&lt;grpo folder&gt; \
+# stage 2 reads the GRPO scenarios from data/scenarios/train.jsonl
+python -c &quot;from huggingface_hub import hf_hub_download; hf_hub_download('zerocopyeng/mast-planning-scenarios', \
+    'train.jsonl', repo_type='dataset', local_dir='data/scenarios')&quot;
+
+# Halo's vLLM server on GPU 1, serving the model GRPO starts from (here &lt;merged model&gt;)
+HALO_SCRATCH=&lt;large disk&gt; VLLM_IMAGE=public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0 VLLM_MODEL=&lt;merged model&gt; \
+    VLLM_TOOL_PARSER=gemma4 VLLM_REASONING_PARSER=gemma4 VLLM_CUDA_DEVICES=1 \
+    VLLM_CHAT_TEMPLATE=/jinja-templates/gemma4/gemma4-reasoning-effort.jinja \
+    docker compose -f docker-compose.vllm.yml up -d vllm-server
+
+# 24 steps on GPU 0, in Halo's image
+CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 ranplan/train.py \
+    ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
+    --rollout_server_url=http://localhost:8000 --output_dir=&lt;grpo folder 1&gt; \
     --model_name_or_path=&lt;merged model&gt; --max_steps=24 --learning_rate=1e-5 \
-    --lr_scheduler_type=constant_with_warmup --warmup_steps=3
+    --lr_scheduler_type=constant_with_warmup --warmup_steps=3 --save_steps=4 --eval_steps=12
+python scripts/after_training/merge_peft_adapters.py --adapter_dir &lt;grpo folder 1&gt;/checkpoint-24 \
+    --output_dir &lt;merged model 2&gt; --streaming
+
+# restart the server with VLLM_MODEL=&lt;merged model 2&gt;, then 36 more steps
+CUDA_VISIBLE_DEVICES=0 torchrun --nproc_per_node=1 ranplan/train.py \
+    ranplan/configs/gemma4-26b-a4b-mast-planning-lora.yaml \
+    --rollout_server_url=http://localhost:8000 --output_dir=&lt;grpo folder 2&gt; \
+    --model_name_or_path=&lt;merged model 2&gt; --max_steps=36 --learning_rate=1e-5 \
+    --lr_scheduler_type=constant_with_warmup --warmup_steps=2 --save_steps=6 --eval_steps=12
 
 # the three adapters as one, on the original model
 python -m ranplan.combine_adapters --adapters &lt;sft adapter&gt; &lt;grpo adapter 1&gt; &lt;grpo adapter 2&gt; --out &lt;adapter&gt;
@@ -680,7 +707,8 @@ vllm serve &lt;model&gt; --port 8000 --dtype auto --moe-backend triton --return-
     --tool-call-parser gemma4 --reasoning-parser gemma4 \
     --chat-template jinja-templates/gemma4/gemma4-reasoning-effort.jinja --served-model-name &lt;served model name&gt;
 
-# fresh scenarios nobody has seen, for the eval's --data folder and --splits fresh
+# fresh scenarios nobody has seen, for the eval's --data folder and --splits fresh. The published fresh split
+# is seeds 0 to 199, so start at 200
 python -m ranplan.generate --split fresh --count 200 --first-seed 200 --out &lt;folder&gt;/fresh.jsonl
 
 # eval, in Halo's image with the checkout at /workspace, for the base model and the trained one
@@ -699,7 +727,10 @@ LoRA buffers leave no memory for the cache.</p>
 <li>Halo 1.3.0 and its images, for training, merging, serving and the eval loop.</li>
 <li><code>google/gemma-4-26B-A4B-it</code>, the base model.</li>
 <li>NVIDIA Aerial Omniverse Digital Twin, used once to trace the ray paths.</li>
-<li>GSM8K and MMLU, for the general check.</li>
+<li>vLLM, through Halo's vLLM image, for every rollout and eval.</li>
+<li>GSM8K and MMLU, for the general check. Its 20 instructions and 22 tool-use prompts are my own, in
+<code>ranplan/general_check.py</code>.</li>
+<li>Six API models through OpenRouter, named in the API table, as baselines.</li>
 </ul>
 <h2>Platforms used</h2>
 <table>
@@ -718,7 +749,7 @@ LoRA buffers leave no memory for the cache.</p>
 </tr>
 <tr>
 <td>Hugging Face</td>
-<td>Jobs: the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, <code>h200</code> each) and the supervised run on the first teacher. Hub: the models, the datasets and this page</td>
+<td>Jobs (<code>ranplan/jobs/</code>): the GRPO run from base, the first 24 GRPO steps of the reported model (a vLLM server job and a trainer job in one network group, <code>h200</code> each) and an early supervised run, on the first teacher. Hub: the models, the datasets and this page</td>
 <td>about $147 of the $150 credit</td>
 </tr>
 <tr>
@@ -728,17 +759,17 @@ LoRA buffers leave no memory for the cache.</p>
 </tr>
 <tr>
 <td>OpenRouter</td>
-<td>Six API models as baselines, of which four completed, and the base model's general check</td>
+<td>Six API models as baselines, of which four completed (<code>ranplan/api_baselines.py</code>), and a first general check of the base model, before the Modal one in the table</td>
 <td>$11.83</td>
 </tr>
 </tbody>
 </table>
-<p>Why each: Modal runs Halo's two images in one container with two H200, which is what async GRPO needs, and
+<p>Why each: Modal runs the trainer and a packed copy of Halo's vLLM engine in one container with two H200, which is what async GRPO needs, and
 bills by the second. Hugging Face Jobs ran the first GRPO runs before my Modal credit arrived. White Circle
 reads the client's rules as text, which is the form a real client gives them in. OpenRouter put the API
 models behind the one endpoint format my eval command already speaks.</p>
 <h2>How agents were used</h2>
-<p>I worked with Claude Code (<code>claude-fable-5-2</code>) throughout: it wrote the code in <code>ranplan/</code> with me, launched
+<p>I worked with Claude Code throughout, on <code>claude-fable-5-2</code> and, for the last days, <code>claude-opus-5-5</code>: it wrote the code in <code>ranplan/</code> with me, launched
 and watched the runs, and drafted this page from the result files. I do not publish the session logs, because
 they hold my private conversation.</p>
 
