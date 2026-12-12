@@ -14,6 +14,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Branch of the public fork that holds the final code: work
 - Writeup: https://huggingface.co/spaces/zerocopyeng/mast-planning, with a short film of the project at its top
   ([pitch.mp4](https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/pitch.mp4))
+- Post on X: https://x.com/zerocopyeng/status/2131890460268388589
 
 ## What changed and why
 
@@ -90,7 +91,7 @@ experiment does not separate its arms in the evals. Continued to 48 steps with o
 breaks a restriction in 21 of 600 held-out episodes, against 5 of 600 for the record arm at 60 steps. The
 reported model still breaks a restriction in 5 of the
 3,600 episodes of its three seeded evals. A greedy search with 60 simulator runs scores 0.908, above the model.
-There is no post on X. On the general check (`ranplan/general_check.py`) the reported model matches base with
+On the general check (`ranplan/general_check.py`) the reported model matches base with
 thinking off. With thinking on, both often reason to the 2,048-token cap and return no answer; the counts are in
 the manifest's `limitations`.
 
