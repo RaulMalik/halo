@@ -7,6 +7,7 @@ sdk: static
 pinned: false
 license: apache-2.0
 short_description: Writeup for the White Circle Halo Competition, ft-gemma
+thumbnail: https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/poster.jpg
 ---
 
 # Gemma 4 plans 5G masts on a ray-traced campus
