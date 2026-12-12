@@ -63,8 +63,8 @@
 <p>Mobile networks are planned with software that tries a layout of masts in a signal simulator hundreds or
 thousands of times. I trained an open model, Gemma 4, to plan the masts for a real campus, DTU Ballerup, with only
 six tries, where a plan that uses a site the client forbids scores 0. On 200 scenarios it never saw in training,
-it goes from 0.586 to 0.838, on a scale where a random plan is 0 and my reference optimiser is 1. That is level
-with <code>gpt-6.2-sol</code>.</p>
+it goes from 0.586 to 0.838, level with <code>gpt-6.2-sol</code>, on a scale where a random plan is 0 and my reference
+optimiser is 1.</p>
 <p>Every number here is from a file in the result files, <code>competition/artifacts/</code>.</p>
 <h2>What I did</h2>
 <p>I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
