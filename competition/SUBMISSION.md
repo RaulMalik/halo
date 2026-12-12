@@ -12,6 +12,8 @@ update this file in the same commit as the manifest, and state no number here th
 - Best-use tracks: modal, white-circle, openrouter
 - Team lead: @RaulMalik
 - Branch of the public fork that holds the final code: work
+- Writeup: https://huggingface.co/spaces/zerocopyeng/mast-planning, with a short film of the project at its top
+  ([pitch.mp4](https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/pitch.mp4))
 
 ## What changed and why
 

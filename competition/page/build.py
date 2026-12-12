@@ -56,6 +56,9 @@ FIGURES = {
     "runs": '<figure id="runs"></figure>',
     "arms": '<figure id="arms"></figure>',
     "warm": '<figure id="warm"></figure>',
+    "film": '<figure id="film"><video controls playsinline preload="metadata" poster="pitch-poster.jpg" '
+    'src="pitch.mp4"></video><figcaption>The project in 86 seconds. The campus, rays, plans and scores in it '
+    'are drawn from the same files as this page. The narration is an ElevenLabs voice.</figcaption></figure>',
     "replay": '<iframe id="replay" src="replay.html" title="Episodes replayed on the campus map" loading="lazy"></iframe>',
 }
 FIGURE_MARK = re.compile(r"<!-- figure: (\w+) -->")

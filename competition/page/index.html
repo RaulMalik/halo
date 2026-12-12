@@ -41,6 +41,7 @@
   figure svg { display: block; width: 100%; height: auto; }
   figure text { font: 400 14px var(--sans); fill: var(--secondary); }
   figcaption { color: var(--secondary); font-size: 15px; margin-top: 10px; }
+  figure video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
   iframe { display: block; border: 0; width: min(1200px, 100vw - 16px); height: 1300px; margin: 24px 0 32px;
            position: relative; left: 50%; transform: translateX(-50%); }
   @media (max-width: 640px) { h1 { font-size: 34px; } body { font-size: 16px; } }
@@ -55,7 +56,9 @@
 <a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios">scenarios</a> ·
 <a href="https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes">teacher episodes</a> ·
 <a href="https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths">ray paths</a> ·
-<a href="https://github.com/RaulMalik/halo/tree/work/competition/artifacts">result files</a></p>
+<a href="https://github.com/RaulMalik/halo/tree/work/competition/artifacts">result files</a> ·
+<a href="https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/pitch.mp4">86-second film</a></p>
+<figure id="film"><video controls playsinline preload="metadata" poster="pitch-poster.jpg" src="pitch.mp4"></video><figcaption>The project in 86 seconds. The campus, rays, plans and scores in it are drawn from the same files as this page. The narration is an ElevenLabs voice.</figcaption></figure>
 <p>Every number here is from a file in the result files, <code>competition/artifacts/</code>.</p>
 <h2>What I did</h2>
 <p>I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests

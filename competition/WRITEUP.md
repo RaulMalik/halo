@@ -10,7 +10,10 @@ Team lead: @RaulMalik. Track: `ft-gemma`, model `google/gemma-4-26B-A4B-it`. Whi
 [scenarios](https://huggingface.co/datasets/zerocopyeng/mast-planning-scenarios) ·
 [teacher episodes](https://huggingface.co/datasets/zerocopyeng/mast-planning-teacher-episodes) ·
 [ray paths](https://huggingface.co/datasets/zerocopyeng/ballerup-campus-raypaths) ·
-[result files](https://github.com/RaulMalik/halo/tree/work/competition/artifacts)
+[result files](https://github.com/RaulMalik/halo/tree/work/competition/artifacts) ·
+[86-second film](https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/pitch.mp4)
+
+<!-- figure: film -->
 
 Every number here is from a file in the result files, `competition/artifacts/`.
 
