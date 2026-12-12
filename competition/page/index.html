@@ -59,6 +59,12 @@
 <a href="https://github.com/RaulMalik/halo/tree/work/competition/artifacts">result files</a> ·
 <a href="https://huggingface.co/spaces/zerocopyeng/mast-planning/resolve/main/pitch.mp4">86-second film</a></p>
 <figure id="film"><video controls playsinline preload="metadata" poster="pitch-poster.jpg" src="pitch.mp4"></video><figcaption>The project in 86 seconds. The campus, rays, plans and scores in it are drawn from the same files as this page. The narration is an ElevenLabs voice.</figcaption></figure>
+<h2>In short</h2>
+<p>Mobile networks are planned with software that tries a layout of masts in a signal simulator hundreds or
+thousands of times. I trained an open model, Gemma 4, to plan the masts for a real campus, DTU Ballerup, with only
+six tries, where a plan that uses a site the client forbids scores 0. On 200 scenarios it never saw in training,
+it goes from 0.586 to 0.838, on a scale where a random plan is 0 and my reference optimiser is 1. That is level
+with <code>gpt-6.2-sol</code>.</p>
 <p>Every number here is from a file in the result files, <code>competition/artifacts/</code>.</p>
 <h2>What I did</h2>
 <p>I trained Gemma 4 26B-A4B to plan cellular masts on a university campus. The model reads a planning brief, tests
