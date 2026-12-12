@@ -473,6 +473,9 @@ scenarios. Then one GRPO run of 36 steps.</p>
 before its adapters were folded into one. I report the first route because it scores higher on novel sites and
 breaks fewer restrictions there.</p>
 <h3>One scenario, run by run</h3>
+<p>The replay steps through the first 24 held-out scenarios of the eval, for the base model and the trained one:
+each layout a model tested in the simulator, then the plan it handed in. It is interactive on
+<a href="https://huggingface.co/spaces/zerocopyeng/mast-planning">the page</a>.</p>
 <iframe id="replay" src="replay.html" title="Episodes replayed on the campus map" loading="lazy"></iframe>
 <h3>What each stage taught</h3>
 <p>I compared each model's simulated plans with the reference search on 48 held-out scenarios.</p>
@@ -500,6 +503,10 @@ the model repeats plans and 5% of episodes never submit. It scores 0.748 there, 
 same 200 held-out scenarios, one episode each (<code>competition/artifacts/gemma4-sft-v2-temperature/</code>).</li>
 </ul>
 <h2>A reward that checks the client's rules with White Circle</h2>
+<p>White Circle's verdict can replace the environment's own record of the rules in the reward. In training it
+flagged 39 of the 40 plans that broke a rule and 1 of the 1,110 that did not, and the model it trained lies
+between two runs that used the record. At 24 steps the evals show no difference between a reward that checks
+the rules and one with no check. By 48 steps they do, with one run per arm.</p>
 <p>The environment knows from the scenario's own record which plans break a restriction. A real client's rules
 arrive as text. So I asked whether White Circle's verdict can replace that record in the reward.</p>
 <p>I wrote one White Circle policy per rule: no mast on protected land, and no site above its power limit
@@ -673,6 +680,13 @@ not replace one: from 120 runs on, a search started from the model is level with
 <li>The reward is a simulator's score. No plan was built or measured in the field.</li>
 </ul>
 <h2>How to reproduce</h2>
+<p>To check the reported scores you need only the last two commands below, the server and the eval. They need one
+H200, 52 GB of disk for the merged weights, Halo's two images and no token. One eval is both splits, 600
+episodes each, and takes about 15 minutes on that GPU. Serve
+<a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged"><code>zerocopyeng/gemma-4-26b-a4b-mast-planning-merged</code></a>
+for the result and <code>google/gemma-4-26B-A4B-it</code> for the baseline, with <code>--seed</code> 0, 1 and 2.</p>
+<p>The commands before those two retrain the model: 87 minutes on one H200 for stage 1, then 92 and 128 minutes on
+two H200 for stage 2.</p>
 <pre><code class="language-bash"># data
 python -m ranplan.generate --split train --count 8000 --out data/scenarios-extra/train-0-7999.jsonl
 python -m ranplan.expert --scenarios data/scenarios-extra/train-0-7999.jsonl --out data/expert/train.jsonl
@@ -730,8 +744,8 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model &lt;ser
 </code></pre>
 <p>The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
 from a clean copy of the repository.</p>
-<p>vLLM also serves the <a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning">adapter</a> beside the
-base model, with <code>--enable-lora --max-lora-rank 256</code>. On an H200 it scores 0.838 and 0.834 with seed 0, against
+<p>The merged weights are the route I report. As an alternative on an H200, vLLM also serves the
+<a href="https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning">adapter</a> beside the base model, with <code>--enable-lora --max-lora-rank 256</code>. On an H200 it scores 0.838 and 0.834 with seed 0, against
 0.837 and 0.831 for the merged weights. On an 80 GB H100 that server stops at startup, because the base and the
 LoRA buffers leave no memory for the cache.</p>
 <h2>Third-party materials</h2>

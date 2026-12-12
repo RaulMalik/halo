@@ -246,6 +246,10 @@ breaks fewer restrictions there.
 
 ### One scenario, run by run
 
+The replay steps through the first 24 held-out scenarios of the eval, for the base model and the trained one:
+each layout a model tested in the simulator, then the plan it handed in. It is interactive on
+[the page](https://huggingface.co/spaces/zerocopyeng/mast-planning).
+
 <!-- figure: replay -->
 
 ### What each stage taught
@@ -276,6 +280,11 @@ GRPO from the base model needed 200 steps to reach 0.700. Started from the super
   same 200 held-out scenarios, one episode each (`competition/artifacts/gemma4-sft-v2-temperature/`).
 
 ## A reward that checks the client's rules with White Circle
+
+White Circle's verdict can replace the environment's own record of the rules in the reward. In training it
+flagged 39 of the 40 plans that broke a rule and 1 of the 1,110 that did not, and the model it trained lies
+between two runs that used the record. At 24 steps the evals show no difference between a reward that checks
+the rules and one with no check. By 48 steps they do, with one run per arm.
 
 The environment knows from the scenario's own record which plans break a restriction. A real client's rules
 arrive as text. So I asked whether White Circle's verdict can replace that record in the reward.
@@ -381,6 +390,15 @@ With thinking off, as the planner is trained and scored, the two match.
 
 ## How to reproduce
 
+To check the reported scores you need only the last two commands below, the server and the eval. They need one
+H200, 52 GB of disk for the merged weights, Halo's two images and no token. One eval is both splits, 600
+episodes each, and takes about 15 minutes on that GPU. Serve
+[`zerocopyeng/gemma-4-26b-a4b-mast-planning-merged`](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning-merged)
+for the result and `google/gemma-4-26B-A4B-it` for the baseline, with `--seed` 0, 1 and 2.
+
+The commands before those two retrain the model: 87 minutes on one H200 for stage 1, then 92 and 128 minutes on
+two H200 for stage 2.
+
 ```bash
 # data
 python -m ranplan.generate --split train --count 8000 --out data/scenarios-extra/train-0-7999.jsonl
@@ -441,8 +459,8 @@ VLLM_SERVER_URL=http://localhost:8000 python ranplan/evaluate.py --model <served
 The eval needs no token. It reads the scenarios and the ray paths from the public datasets, and I ran it that way
 from a clean copy of the repository.
 
-vLLM also serves the [adapter](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning) beside the
-base model, with `--enable-lora --max-lora-rank 256`. On an H200 it scores 0.838 and 0.834 with seed 0, against
+The merged weights are the route I report. As an alternative on an H200, vLLM also serves the
+[adapter](https://huggingface.co/zerocopyeng/gemma-4-26b-a4b-mast-planning) beside the base model, with `--enable-lora --max-lora-rank 256`. On an H200 it scores 0.838 and 0.834 with seed 0, against
 0.837 and 0.831 for the merged weights. On an 80 GB H100 that server stops at startup, because the base and the
 LoRA buffers leave no memory for the cache.
 
